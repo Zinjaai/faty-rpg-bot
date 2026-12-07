@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   discord-bot:
     build:
@@ -10,6 +8,14 @@ services:
     environment:
       # Put the token in a .env file, not in the repo
       DISCORD_TOKEN: ${DISCORD_TOKEN}
-    # Optional: persist logs / config if you need them
-    # volumes:
-    #   - ./logs:/bot/logs
+      # Where custom roll tables are persisted (see bot/commands/roll_tables.py)
+      ROLL_TABLES_FILE: /data/roll_tables.json
+      # Log file on the same data volume (see main.py)
+      BOT_LOG_FILE: /data/discord.log
+    volumes:
+      # Generic named volume for persistent data (currently: custom roll
+      # tables at /data/roll_tables.json). Reuse it for other data later.
+      - bot-data:/data
+
+volumes:
+  bot-data:
