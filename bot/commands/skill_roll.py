@@ -2,7 +2,7 @@
 
 Command syntax::
 
-    /skill | /sk | /s                       -> roll 4dF with no modifier
+    /skill | /s                             -> roll 4dF with no modifier
     /skill <name>                           -> roll 4dF for a named skill
     /skill <multi word name> [+/-mod]       -> multi-word skill names supported
     /skill <name> <+2>                      -> numeric modifier (trailing)
@@ -11,7 +11,7 @@ Contested rolls against a fixed difficulty are supported by appending
 ``vs +N`` or ``vs N``::
 
     /skill athletics +2 vs +5               -> overcome check against a +5 target
-    /sk athletics vs 3                      -> no attacker modifier; target is +3
+    /s athletics vs 3                       -> no attacker modifier; target is +3
 
 The contested comparison implements the Fate Core rules for Opposed Rolls with
 a fixed difficulty: only the roller rolls 4dF, and the result is compared
@@ -23,8 +23,7 @@ Note: contested rolls are only meaningful for *overcome*-style checks; they do
 not represent attack/defend rolls and have no effect on attack resolution.
 
 The modifier must be the last token (or directly precede ``vs``) and start with
-+ or -. All preceding tokens are joined as the skill name. Legacy alias
-``/roll`` is also accepted. Note: ``/r`` is reserved for resource rolls only.
++ or -. All preceding tokens are joined as the skill name.
 Each die is -1, 0, or +1 (classic Fate/Fudge dice). The sum plus the modifier
 maps to a quality label via :data:`SKILL_VALUE2NAME`.
 """
@@ -32,8 +31,7 @@ maps to a quality label via :data:`SKILL_VALUE2NAME`.
 from __future__ import annotations
 
 # Prefixes that trigger this handler, sorted longest-first to avoid collisions.
-# Note: /r is NOT included here — it belongs to resource_roll only.
-_SKILL_PREFIXES = ("/skill", "/sk", "/s", "/roll")
+_SKILL_PREFIXES = ("/skill", "/s")
 
 import random
 
@@ -80,19 +78,17 @@ def roll_fate_dice(number_dice: int) -> tuple[str, int]:
 def _strip_skill_prefix(msg: str) -> str | None:
     """Strip a skill-roll prefix from *msg*, returning the remainder.
 
-    Recognizes /skill, /sk, /s (primary) and /roll (legacy).
-    Note: /r is reserved for resource rolls and is NOT matched here.
-    Prefixes are checked longest-first so /skill matches before /s.
+    Recognizes /skill and its short alias /s. Prefixes are checked
+    longest-first so /skill matches before /s.
     Returns *None* if no recognized prefix is found.
     """
     stripped = msg.strip()
     lower = stripped.lower()
     for prefix in _SKILL_PREFIXES:
-        if lower.startswith(prefix):
-            return stripped[len(prefix) :].strip()
-    # Bare short prefixes with nothing after them (/r excluded — resource only)
-    if lower == "/s":
-        return ""
+        # Require a word boundary: "/skating" should not match "/s".
+        remainder = stripped[len(prefix) :]
+        if lower.startswith(prefix) and (not remainder or remainder[0] == " "):
+            return remainder.strip()
     return None
 
 
@@ -117,7 +113,7 @@ def _parse_vs_value(token: str, word_index: int, words: list[str]) -> int | None
 def parse_skill_command(user_input: str) -> tuple[str, int]:
     """Parse ``/skill [multi-word name] [+/-modifier]`` into (skill_name, modifier).
 
-    Accepts /skill, /sk, /s and legacy /roll prefixes. A contested clause
+    Accepts the /skill and /s prefixes. A contested clause
     (``vs +N`` or ``vs N``) is ignored by this function — use
     :func:`parse_contested_skill_command` to handle both parts.
     The modifier must be the last token and start with + or -.
@@ -196,10 +192,6 @@ def parse_contested_skill_command(user_input: str) -> tuple[str, int, int | None
     return skill_name, modifier, target_value
 
 
-# Keep old name as alias for backward compatibility during transition.
-parse_roll_command = parse_skill_command
-
-
 def _format_contested_result(result: int, target: int) -> tuple[str, bool]:
     """Format a Fate Core overcome check against a fixed difficulty.
 
@@ -225,9 +217,8 @@ def _format_contested_result(result: int, target: int) -> tuple[str, bool]:
 
 
 def handle_skill_command(msg: str) -> str | None:
-    """Entry point for ``/skill``, ``/sk``, ``/s`` (and legacy ``/roll``).
+    """Entry point for ``/skill`` and its short alias ``/s``.
 
-    Note: ``/r`` is reserved for resource rolls and is not handled here.
     Returns a reply string or *None* if this isn't a skill-roll command.
     """
     if _strip_skill_prefix(msg) is None:
@@ -252,7 +243,3 @@ def handle_skill_command(msg: str) -> str | None:
         f":scales: vs **{target:+d}** (fixed difficulty)\n"
         f"{':sparkles:' if styled else ''} {outcome}"
     )
-
-
-# Legacy alias so existing imports keep working.
-handle_roll_command = handle_skill_command

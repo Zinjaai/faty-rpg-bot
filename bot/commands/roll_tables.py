@@ -6,9 +6,10 @@ are persisted to a JSON file so they survive restarts.
 
 Table syntax used by the Discord commands:
 
-    /tables                      -> list all available tables
-    /table <name> [n]            -> roll on a table (weighted), n times
-    /table show <name>           -> show entries and weights of a table
+    /t | /table                  -> alias pair for the same command family
+    /t list                      -> list all available tables
+    /t <name> [n]                -> roll on a table (weighted), n times
+    /t show <name>               -> show entries and weights of a table
     /table new <name> :: e1~w | e2 | e3~5   -> create/replace a table
     /table delete <name>         -> remove a custom table
 
@@ -317,7 +318,7 @@ def _handle_delete_table(
     if name in BUILTIN_TABLES:
         return f"'{name}' is a built-in table and cannot be deleted."
     if name not in custom_tables:
-        return f"No custom table named '{name}'. Use `/tables` to see all tables."
+        return f"No table named '{name}'. Use `/table list` to see all tables."
     del custom_tables[name]
     save_custom_tables(custom_tables)
     return f"Deleted table **{name}**."
@@ -328,15 +329,17 @@ def _handle_show_table(args: list[str], tables: dict[str, RollTable]) -> str | N
     name = args[2].strip().lower() if len(args) > 2 else ""
     table = tables.get(name)
     if not table:
-        return f"No table named '{name}'. Use `/tables` to see all tables."
+        return f"No table named '{name}'. Use `/table list` to see all tables."
     return format_table_show(table)
 
 
 def _handle_roll_table(msg: str, tables: dict[str, RollTable]) -> str | None:
-    """Handle the default roll form: `/table <name> [times]`."""
+    """Handle the default roll form: `/t|/table <name> [times]`."""
     name_parts = msg.strip().split()[1:]
-    if not name_parts:
-        return "Usage: `/table <name> [times]` — see `/tables` for available tables."
+    if not name_parts or name_parts[0].lower() == "list":
+        return (
+            "Usage: `/table <name> [times]` — see `/table list` for available tables."
+        )
     name = name_parts[0].lower()
     times = 1
     if len(name_parts) > 1:
@@ -347,12 +350,12 @@ def _handle_roll_table(msg: str, tables: dict[str, RollTable]) -> str | None:
 
     table = tables.get(name)
     if not table:
-        return f"No table named '{name}'. Use `/tables` to see all tables."
+        return f"No table named '{name}'. Use `/table list` to see all tables."
     return format_roll_results(table.name, table.roll(times))
 
 
 def handle_table_command(msg: str, custom_tables: dict[str, RollTable]) -> str | None:
-    """Handle `/table ...` commands. Returns a reply string or None.
+    """Handle `/t` and `/table ...` commands. Returns a reply string or None.
 
     *custom_tables* is the mutable user-table store; it is updated in place
     when tables are created or deleted and persisted via :func:`save_custom_tables`.
@@ -360,6 +363,8 @@ def handle_table_command(msg: str, custom_tables: dict[str, RollTable]) -> str |
     args = msg.strip().split(None, 2)
     subcommand = args[1].lower() if len(args) > 1 else "roll"
 
+    if subcommand == "list":
+        return format_table_list(all_tables(custom_tables))
     if subcommand == "new":
         return _handle_new_table(args, custom_tables)
     if subcommand == "delete":
@@ -367,5 +372,5 @@ def handle_table_command(msg: str, custom_tables: dict[str, RollTable]) -> str |
     if subcommand == "show":
         return _handle_show_table(args, all_tables(custom_tables))
 
-    # Default: roll on a table -> /table <name> [times]
+    # Default: roll on a table -> /t|/table <name> [times]
     return _handle_roll_table(msg, all_tables(custom_tables))

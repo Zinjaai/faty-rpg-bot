@@ -8,13 +8,12 @@ Guidelines for AI agents (and humans) working on this repository.
 |---|---|
 | `main.py` | **Minimal** entry point — bot setup + dispatch wiring only. Log file path configurable via `BOT_LOG_FILE` env var (default: `discord.log`). Do NOT add business logic here. |
 | `bot/command_dispatch.py` | Pure message router: maps a message string to the right handler, no Discord imports. |
-| `bot/commands/skill_roll.py` | `/skill`, `/sk`, `/s` (legacy: `/roll`) — Fate 4dF skill checks. Note: `/r` is resource-only. |
+| `bot/commands/skill_roll.py` | `/skill`, `/s` `[name] [+mod] [vs +N\|vs N]` — Fate 4dF skill checks, incl. contested rolls vs. fixed difficulty (overcome only). Note: `/r` is resource-only. |
 | `bot/commands/dice_roll.py` | `/dice`, `/d` `[x]dy[+/-mod]` — Arbitrary dice rolls |
-| `bot/commands/resource_roll.py` | `/r`, `/rs`, `/res`, `/resource` — Resource usage rolls (xdy). All four prefixes are aliases. |
-| `bot/commands/roll_tables.py` | `/table`, `/tables` — Weighted random tables + persistence (`roll_tables.json` at project root; override path via `ROLL_TABLES_FILE` env var for Docker volume mounts) |
+| `bot/commands/resource_roll.py` | `/resource`, `/r` `<name> [x]dy` — Resource usage rolls (xdy). Max = greater success with style, but may also cost the resource. |
+| `bot/commands/roll_tables.py` | `/table`, `/t` (`list` subcommand to list) — Weighted random tables + persistence (`roll_tables.json` at project root; override path via `ROLL_TABLES_FILE` env var for Docker volume mounts) |
 | `bot/commands/help_command.py` | `/help` — Dynamic help text from command registry |
 | `tests/test_debug.py` | Test/debug harness: single-command simulation, REPL, smoke tests |
-| `my_secrets.py` | Discord bot token (not tracked in git) |
 
 ## Adding a New Roll/Command Module
 
@@ -37,11 +36,13 @@ When introducing a new slash-command (e.g. `/combat`, `/initiative`, etc.):
 
 3. **Wire into the dispatcher** — Add one `elif` branch in `bot/command_dispatch.py`'s `dispatch()`:
    ```python
-   elif stripped.startswith("/yourcmd"):
+   elif _starts_with_word(stripped, "/yourcmd"):
        return handle_yourcmd_command(msg)
    ```
    And add the corresponding import at the top of that file.
-   (`main.py` only calls `dispatch()` — it should not change.)
+   Use `_starts_with_word()` (not raw `startswith`) so short aliases like `/d`
+   don't swallow unrelated commands. (`main.py` only calls `dispatch()` — it
+   should not change.)
 
 4. **Update this file** — Add the new module to the Project Structure table above.
 

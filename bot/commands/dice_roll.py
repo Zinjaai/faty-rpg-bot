@@ -38,11 +38,10 @@ def _strip_dice_prefix(msg: str) -> str | None:
     stripped = msg.strip()
     lower = stripped.lower()
     for prefix in _DICE_PREFIXES:
-        if lower.startswith(prefix):
-            return stripped[len(prefix) :].strip()
-    # Bare "/d" with nothing after it
-    if lower == "/d":
-        return ""
+        # Require a word boundary: "/dice" matches, but "/deuce" must not.
+        remainder = stripped[len(prefix) :]
+        if lower.startswith(prefix) and (not remainder or remainder[0] == " "):
+            return remainder.strip()
     return None
 
 

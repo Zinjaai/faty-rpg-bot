@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 class CommandInfo:
     """Metadata for a single bot command."""
 
-    name: str  # e.g. "/res"
-    usage: str  # e.g. "/res <resource_name> [x]dy"
+    name: str  # e.g. "/resource"
+    usage: str  # e.g. "/resource <resource_name> [x]dy"
     description: str  # one-line summary
     examples: list[str] = field(default_factory=list)
 
@@ -102,11 +102,11 @@ def _register_all() -> None:
         )
     )
 
-    # /skill, /sk, /s — Fate skill checks (/roll kept as legacy alias; /r is resource-only)
+    # /skill and short alias /s — Fate skill checks (/r is resource-only)
     register_command(
         CommandInfo(
             name="/skill",
-            usage="/skill [name] [+modifier] [vs +N|vs N]  (aliases: /sk, /s, /roll)",
+            usage="/skill [name] [+modifier] [vs +N|vs N]  (short alias: /s)",
             description=(
                 "Roll 4dF (Fate dice) for a skill check. "
                 "Add 'vs +N' or 'vs N' to roll against a fixed difficulty (overcome only): "
@@ -115,7 +115,7 @@ def _register_all() -> None:
             examples=[
                 "/skill",
                 "/s climbing",
-                "/sk acrobatics +2",
+                "/skill athletics +2",
                 "/skill athletics +2 vs +5",
             ],
         )
@@ -133,43 +133,41 @@ def _register_all() -> None:
         )
     )
 
-    # /r, /rs, /res, /resource — Resource usage rolls (all aliases)
+    # /resource and short alias /r — Resource usage rolls
     register_command(
         CommandInfo(
-            name="/res",
-            usage="/res <resource_name> [x]dy  (aliases: /r, /rs, /resource)",
+            name="/resource",
+            usage="/resource <resource_name> [x]dy  (short alias: /r)",
             description=(
                 "Roll x dice with y sides for resource usage. "
                 "Defaults to 1d6 if no dice spec given. "
                 "Supports 'd' or 'w' as separator (German). "
-                "Rolling a **1** downgrades the resource; rolling the **max** means success with style."
+                "Rolling a **1** downgrades the resource; rolling the **max** is a greater success (with style) but may downgrade."
             ),
             examples=[
-                "/res wood",
+                "/resource wood",
                 "/r food d8",
                 "/resource supplies 3w6",
-                "/rs gold 2d20",
             ],
         )
     )
 
-    # /tables — List all tables
+    # /t, /table — Roll tables family
     register_command(
         CommandInfo(
-            name="/tables",
-            usage="/tables",
+            name="/table list",
+            usage="/table list  (aliases: /t)",
             description="List all available roll tables (built-in and custom).",
-            examples=["/tables"],
+            examples=["/table list", "/t list"],
         )
     )
 
-    # /table — Roll on a table
     register_command(
         CommandInfo(
             name="/table",
-            usage="/table <name> [times]",
+            usage="/table <name> [times]  (short alias: /t)",
             description="Roll weighted random entries from a named table.",
-            examples=["/table weather", "/table random_event 3"],
+            examples=["/table weather", "/t random_event 3"],
         )
     )
 
@@ -177,9 +175,9 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table show",
-            usage="/table show <name>",
+            usage="/table show <name>  (short alias: /t)",
             description="Show all entries and weights of a roll table.",
-            examples=["/table show npc_mood"],
+            examples=["/table show npc_mood", "/t show weather"],
         )
     )
 
@@ -187,9 +185,9 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table new",
-            usage="/table new <name> :: entry1~w | entry2 | ...",
+            usage="/table new <name> :: entry1~w | entry2 | ...  (short alias: /t)",
             description="Create or replace a custom roll table. Weights optional (default 1).",
-            examples=["/table new my_loot :: sword~3 | shield~2 | potion"],
+            examples=["/t new my_loot :: sword~3 | shield~2 | potion"],
         )
     )
 
@@ -197,9 +195,9 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table delete",
-            usage="/table delete <name>",
+            usage="/table delete <name>  (short alias: /t)",
             description="Delete a custom roll table (built-ins are protected).",
-            examples=["/table delete my_loot"],
+            examples=["/t delete my_loot"],
         )
     )
 

@@ -2,8 +2,5 @@
 __pycache__/
 *.py[cod]
 
-# Secrets (Discord bot token)
-my_secrets.py
-
 # Runtime logs
 discord.log

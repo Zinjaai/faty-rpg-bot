@@ -11,13 +11,18 @@ from __future__ import annotations
 from bot.commands.dice_roll import handle_dice_command
 from bot.commands.help_command import handle_help_command
 from bot.commands.resource_roll import handle_res_command
-from bot.commands.roll_tables import (
-    RollTable,
-    all_tables,
-    format_table_list,
-    handle_table_command,
-)
+from bot.commands.roll_tables import RollTable, handle_table_command
 from bot.commands.skill_roll import handle_skill_command
+
+
+def _starts_with_word(text: str, prefix: str) -> bool:
+    """Return True if *text* starts with *prefix* followed by a word boundary.
+
+    ``_starts_with_word("/s climbing", "/s")`` is True; ``_starts_with_word(
+    "//skating", "/s")`` and bare ``"/sk"`` are False. A message that equals
+    the prefix exactly (e.g. ``"/r"``) also matches.
+    """
+    return text == prefix or text.startswith(prefix + " ")
 
 
 def dispatch(
@@ -38,20 +43,22 @@ def dispatch(
         if stripped.startswith("/help"):
             return handle_help_command(msg)
 
-        elif stripped.startswith(("/skill", "/sk", "/s ", "/roll")) or stripped == "/s":
+        # Skill checks: /skill and short alias /s (word boundary enforced inside).
+        elif _starts_with_word(stripped, "/skill") or _starts_with_word(stripped, "/s"):
             return handle_skill_command(msg)
 
-        elif stripped.startswith(("/dice", "/d ")) or stripped == "/d":
+        # Arbitrary dice rolls: /dice and short alias /d.
+        elif _starts_with_word(stripped, "/dice") or _starts_with_word(stripped, "/d"):
             return handle_dice_command(msg)
 
-        elif (
-            stripped.startswith(("/rs", "/res", "/resource", "/r ")) or stripped == "/r"
+        # Resource rolls: /resource and short alias /r.
+        elif _starts_with_word(stripped, "/resource") or _starts_with_word(
+            stripped, "/r"
         ):
             return handle_res_command(msg)
 
-        elif stripped.startswith("/table") or stripped == "/tables":
-            if stripped == "/tables":
-                return format_table_list(all_tables(custom_tables))
+        # Roll tables: /t (short) and /table.
+        elif _starts_with_word(stripped, "/table") or _starts_with_word(stripped, "/t"):
             return handle_table_command(msg, custom_tables)
 
     except (ValueError, KeyError, OSError) as e:
