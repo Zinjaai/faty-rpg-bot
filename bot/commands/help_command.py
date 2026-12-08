@@ -106,9 +106,18 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/skill",
-            usage="/skill [name] [+modifier]  (aliases: /sk, /s, /roll)",
-            description="Roll 4dF (Fate dice) for a skill check.",
-            examples=["/skill", "/s climbing", "/sk acrobatics +2"],
+            usage="/skill [name] [+modifier] [vs +N|vs N]  (aliases: /sk, /s, /roll)",
+            description=(
+                "Roll 4dF (Fate dice) for a skill check. "
+                "Add 'vs +N' or 'vs N' to roll against a fixed difficulty (overcome only): "
+                "the result must exceed the target; a margin of 3+ shifts is a success with style."
+            ),
+            examples=[
+                "/skill",
+                "/s climbing",
+                "/sk acrobatics +2",
+                "/skill athletics +2 vs +5",
+            ],
         )
     )
 
