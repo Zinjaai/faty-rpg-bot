@@ -35,33 +35,8 @@ _SKILL_PREFIXES = ("/skill", "/s")
 
 import random
 
-DICE_VALUE2IMAGE_STR = {
-    -1: ":brown_square: ",
-    0: ":white_large_square: ",
-    1: ":green_square: ",
-}
-
-SKILL_VALUE2NAME = {
-    12: "Legendary+++",
-    11: "Legendary+++",
-    10: "Legendary++",
-    9: "Legendary+",
-    8: "Legendary",
-    7: "Epic",
-    6: "Fantastic",
-    5: "Superb",
-    4: "Great",
-    3: "Good",
-    2: "Fair",
-    1: "Average",
-    0: "Mediocre",
-    -1: "Poor",
-    -2: "Terrible",
-    -3: "Terrible+",
-    -4: "Terrible++",
-    -5: "Terrible+++",
-    -6: "Terrible++++",
-}
+from bot.definitions.fate_dice import DICE_VALUE2IMAGE_STR
+from bot.definitions.skill_ladder import SKILL_VALUE2NAME
 
 # Number of shifts beyond a tie that counts as a success with style.
 _STYLE_THRESHOLD = 3
