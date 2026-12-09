@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: discord-bot
+    container_name: faty-discord-bot
     restart: unless-stopped
     environment:
       # Put the token in a .env file, not in the repo
