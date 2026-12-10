@@ -8,6 +8,7 @@ Guidelines for AI agents (and humans) working on this repository.
 |---|---|
 | `main.py` | **Minimal** entry point — bot setup + dispatch wiring only. Log file path configurable via `BOT_LOG_FILE` env var (default: `discord.log`). Do NOT add business logic here. |
 | `bot/command_dispatch.py` | Pure message router: maps a message string to the right handler, no Discord imports. |
+| `bot/slash_commands.py` | Native Discord slash commands (`/skill`, `/s`, `/dice`, `/d`, `/resource`, `/r`, `/table`, `/t`, `/help`): spec-driven wrappers that rebuild the canonical `/command args` text and route through `dispatch()`. Option tooltips come from `_OPTION_DESCRIPTIONS`; picker descriptions from `_COMMAND_SPECS`. |
 | `bot/definitions/` | Shared static data: Fate dice emojis, skill ladder labels, built-in roll tables. |
 | `bot/commands/skill_roll.py` | `/skill`, `/s` `[name] [+mod] [vs +N\|vs N]` — Fate 4dF skill checks, incl. contested rolls vs. fixed difficulty (overcome only). Note: `/r` is resource-only. |
 | `bot/commands/dice_roll.py` | `/dice`, `/d` `[x]dy[+/-mod]` — Arbitrary dice rolls |
