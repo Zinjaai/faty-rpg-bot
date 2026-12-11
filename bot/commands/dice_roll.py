@@ -19,59 +19,27 @@ Supports optional numeric modifiers after the dice spec (+N or -N).
 
 from __future__ import annotations
 
+import random
+
+from bot.command_utils import parse_dice_spec, strip_prefix
+
 # Prefixes that trigger this handler, sorted longest-first to avoid collisions.
 _DICE_PREFIXES = ("/dice", "/d")
-
-import random
-import re
-
-# Matches: count (optional, default 1), d/w separator, sides, optional +/-mod.
-_DICE_RE = re.compile(r"^(\d*)[dDwW](\d+)([+-]\d+)?$")
-
-
-def _strip_dice_prefix(msg: str) -> str | None:
-    """Strip /dice or /d prefix, returning the remainder.
-
-    Returns *None* if neither prefix matches. Prefixes are checked
-    longest-first so /dice is matched before /d.
-    """
-    stripped = msg.strip()
-    lower = stripped.lower()
-    for prefix in _DICE_PREFIXES:
-        # Require a word boundary: "/dice" matches, but "/deuce" must not.
-        remainder = stripped[len(prefix) :]
-        if lower.startswith(prefix) and (not remainder or remainder[0] == " "):
-            return remainder.strip()
-    return None
 
 
 def parse_dice_command(msg: str) -> tuple[int, int, int] | None:
     """Parse ``/dice [x]dy[+/-mod]`` into (num_dice, sides, modifier).
 
-    Accepts both /dice and /d prefixes.
-    Returns *None* when the message does not match or isn't a dice command.
+    Accepts both /dice and /d prefixes. Returns *None* when the message does not
+    match or isn't a dice command.
     """
-    remainder = _strip_dice_prefix(msg)
+    remainder = strip_prefix(msg, _DICE_PREFIXES)
     if remainder is None:
-        return None
+        return None  # Not a dice command.
     if not remainder:
         return None  # No args -> usage hint handled by caller.
 
-    match = _DICE_RE.match(remainder.lower())
-    if not match:
-        return None
-
-    count_str, sides_str, mod_str = match.groups()
-    num_dice = int(count_str) if count_str else 1
-    sides = int(sides_str)
-    modifier = int(mod_str) if mod_str else 0
-
-    # Sanity bounds.
-    num_dice = max(1, min(num_dice, 100))
-    sides = max(2, min(sides, 1000))
-    modifier = max(-100, min(modifier, 100))
-
-    return num_dice, sides, modifier
+    return parse_dice_spec(remainder)
 
 
 def roll_dice(num_dice: int, sides: int, modifier: int = 0) -> str:
@@ -90,9 +58,6 @@ def handle_dice_command(msg: str) -> str | None:
 
     Returns a reply string or *None* if this isn't a dice-roll command.
     """
-    if _strip_dice_prefix(msg) is None:
-        return None
-
     parsed = parse_dice_command(msg)
     if parsed is None:
         # Bad syntax or bare /dice -> show usage.

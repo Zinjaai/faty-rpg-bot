@@ -121,6 +121,45 @@ def _register_all() -> None:
         )
     )
 
+    # /attack, /defend — Fate Core attack/defend conflict rolls
+    register_command(
+        CommandInfo(
+            name="/attack",
+            usage="/attack <attribute> [+modifier] [vs ±N|vs N]  (short alias: /a)",
+            description=(
+                "Roll 4dF for an attack action against an attribute. "
+                "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
+                "beating it by 1-2 shifts inflicts a hit of that many shifts, "
+                "3+ shifts is a success with style (optionally trade one shift for a boost), "
+                "a tie gains a boost, and a failure inflicts no harm."
+            ),
+            examples=[
+                "/attack fight +3",
+                "/a fight +2 vs -1",
+                "/attack shooting +1 vs +4",
+            ],
+        )
+    )
+
+    register_command(
+        CommandInfo(
+            name="/defend",
+            usage="/defend <attribute> [+modifier] [vs ±N|vs N]",
+            description=(
+                "Roll 4dF for a defend action against an attribute. "
+                "Add 'vs ±N' (or 'vs N') to roll against a static attack value: "
+                "beating it avoids the attack, 3+ shifts is a success with style "
+                "(avoid it *and* gain a boost), a tie grants the attacker a boost, "
+                "and a failure means you suffer a hit of that many shifts."
+            ),
+            examples=[
+                "/defend fight +3",
+                "/defend athletics +2 vs +5",
+                "/defend will +1 vs -2",
+            ],
+        )
+    )
+
     # /dice, /d — Arbitrary dice rolls
     register_command(
         CommandInfo(

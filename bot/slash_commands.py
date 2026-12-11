@@ -82,6 +82,28 @@ def _skill_text(skill: str, modifier: str, difficulty: str) -> str:
     return text
 
 
+def _attack_text(action: str, attribute: str, modifier: str, opposition: str) -> str:
+    """``/attack <attribute> [+mod] [vs ±N]`` and the ``/defend`` equivalent.
+
+    Both commands share this builder: *action* is the command name
+    (``"attack"`` or ``"defend"``), and the remaining slots map onto the
+    attribute name, its optional modifier and the optional static opposition
+    value (``vs`` clause).
+    """
+    parts = []
+    if attribute.strip():
+        # Discord passes multi-word input as a single string; keep spaces.
+        parts.append(attribute.strip())
+    if modifier.strip() and modifier.strip().lstrip("+-") != "0":
+        parts.append(modifier.strip())
+    if opposition.strip():
+        parts.extend(["vs", opposition.strip()])
+    text = f"/{action}"
+    for part in parts:
+        text += f" {part}"
+    return text
+
+
 def _dice_text(dice: str) -> str:
     """``/dice [x]dy[+/-mod]``."""
     dice = dice.strip()
@@ -139,8 +161,10 @@ def _help_text(command: str) -> str:
 
 _OPTION_DESCRIPTIONS: dict[str, str] = {
     "skill": "Skill name (multi-word ok), e.g. 'athletics'",
+    "attribute": "Attribute/skill used for the roll, e.g. 'fight' or 'athletics'",
     "modifier": "Modifier, e.g. +2 or -1",
     "difficulty": "Fixed difficulty to beat, e.g. +5 (omit for a plain roll)",
+    "opposition": "Static opposition value to beat, e.g. -1 (omit for a plain roll)",
     "dice": "Dice spec, e.g. 2d6 or d20+1",
     "resource": "Resource name, e.g. wood or food",
     "dice_rolled": "Dice to roll, e.g. d8 or 3w6 (default 1d6)",
@@ -165,6 +189,24 @@ async def _skill_cmd(
     difficulty: str = "",
 ) -> None:
     await _forward(interaction, _skill_text(skill, modifier, difficulty))
+
+
+async def _attack_cmd(
+    interaction: discord.Interaction,
+    attribute: str = "",
+    modifier: str = "",
+    opposition: str = "",
+) -> None:
+    await _forward(interaction, _attack_text("attack", attribute, modifier, opposition))
+
+
+async def _defend_cmd(
+    interaction: discord.Interaction,
+    attribute: str = "",
+    modifier: str = "",
+    opposition: str = "",
+) -> None:
+    await _forward(interaction, _attack_text("defend", attribute, modifier, opposition))
 
 
 async def _dice_cmd(interaction: discord.Interaction, dice: str = "") -> None:
@@ -200,6 +242,8 @@ async def _help_cmd(interaction: discord.Interaction, command: str = "") -> None
 _COMMAND_SPECS: list[tuple[str, str, object]] = [
     ("skill", "Roll 4dF for a Fate skill check", _skill_cmd),
     ("s", "Short alias for /skill", _skill_cmd),
+    ("attack", "Attack roll: <attribute> [+mod] [vs ±N]", _attack_cmd),
+    ("defend", "Defend roll: <attribute> [+mod] [vs ±N]", _defend_cmd),
     ("dice", "Roll arbitrary dice: [x]dy[+/-mod]", _dice_cmd),
     ("d", "Short alias for /dice", _dice_cmd),
     ("resource", "Roll x dice for a resource: <name> [x]dy", _resource_cmd),
