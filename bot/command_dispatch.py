@@ -11,7 +11,8 @@ from __future__ import annotations
 from bot.commands.dice_roll import handle_dice_command
 from bot.commands.help_command import handle_help_command
 from bot.commands.resource_roll import handle_res_command
-from bot.commands.roll_tables import RollTable, handle_table_command
+from bot.commands.roll_tables import handle_table_command
+from bot.domain.table import Table
 from bot.commands.skill_roll import handle_skill_command
 
 
@@ -27,7 +28,7 @@ def _starts_with_word(text: str, prefix: str) -> bool:
 
 def dispatch(
     msg: str,
-    custom_tables: dict[str, RollTable],
+    custom_tables: dict[str, Table],
 ) -> str | None:
     """Route *msg* to the appropriate command handler.
 
