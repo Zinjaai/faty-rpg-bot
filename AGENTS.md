@@ -7,8 +7,7 @@ Guidelines for AI agents (and humans) working on this repository.
 | Path | Purpose |
 |---|---|
 | `main.py` | **Minimal** entry point — bot setup + dispatch wiring only. Log file path configurable via `BOT_LOG_FILE` env var (default: `discord.log`). Do NOT add business logic here. |
-| `bot/command_dispatch.py` | Pure message router: maps a message string to the right handler, no Discord imports. |
-| `bot/slash_commands.py` | Native Discord slash commands (`/skill`, `/s`, `/dice`, `/d`, `/resource`, `/r`, `/table`, `/t`, `/help`): spec-driven wrappers that rebuild the canonical `/command args` text and route through `dispatch()`. Option tooltips come from `_OPTION_DESCRIPTIONS`; picker descriptions from `_COMMAND_SPECS`. |
+| `bot/command_dispatch.py` | Pure message router: maps a message string to the right handler, no Discord imports. Commands are plain text (`/skill ...`), typed by users directly — no native slash-command registration. |
 | `bot/command_utils.py` | **Helpers** shared by several command modules: prefix matching/stripping (`strip_prefix`, `matches_any`), dice-spec parsing and bounds (`parse_dice_spec`, `clamp_dice`), 4dF rolling and the ``**name**: dice`` / ``=> total [Quality]`` header (`roll_fate_dice`, `format_fate_roll`), and the `vs ±N` clause (`split_trailing_vs`, `split_modifiers`, `parse_signed_int`). Free of Discord imports and of state; **not** part of `definitions/` (that stays static data only). Add a helper here instead of copying it into a second command module. |
 | `bot/definitions/` | Shared static data: Fate dice emojis, skill ladder labels, attack/defend outcome text and the `STYLE_MARGIN` threshold (`combat.py`), built-in roll tables. |
 | `bot/commands/skill_roll.py` | `/skill`, `/s` `[name] [+mod] [vs +N\|vs N]` — Fate 4dF skill checks, incl. contested rolls vs. fixed difficulty (overcome only). Note: `/r` is resource-only. |
@@ -22,7 +21,7 @@ Guidelines for AI agents (and humans) working on this repository.
 
 ## Adding a New Roll/Command Module
 
-When introducing a new slash-command (e.g. `/combat`, `/initiative`, etc.):
+When introducing a new command (e.e. `/combat`, `/initiative`, etc.):
 
 1. **Create a dedicated module** (`bot/commands/<command_name>.py`) with:
    - A `handle_<name>_command(msg: str) -> str | None` entry point that returns a reply string or `None`.

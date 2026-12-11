@@ -4,6 +4,9 @@ This module contains the core routing logic that maps an incoming message
 string to a handler function and returns the reply (or None). It is used by
 both the live bot (:mod:`main`) and the test/debug harness
 (:mod:`test_debug`), ensuring identical behaviour in production and testing.
+
+Commands are typed as plain text (``/skill climbing +2``) — no native
+Discord slash-command registration is involved.
 """
 
 from __future__ import annotations
@@ -38,7 +41,7 @@ def dispatch(
     Returns the reply string, or *None* if no command matched.
 
     This is a **pure synchronous function** with no side effects beyond what
-    individual handlers do (e.g. saving custom tables). It does NOT import or
+    individual handlers do (e. g. saving custom tables). It does NOT import or
     reference discord.py in any way.
     """
     stripped = msg.strip().lower()
