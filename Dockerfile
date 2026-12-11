@@ -10,4 +10,6 @@ RUN uv sync --frozen --no-install-project --no-dev
 # install app
 COPY . .
 RUN uv sync --frozen --no-dev
+# Mount point for persisted data (custom roll tables via ROLL_TABLES_FILE)
+VOLUME /data
 CMD ["uv", "run", "python", "main.py"]

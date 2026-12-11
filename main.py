@@ -1,13 +1,28 @@
-import os
+"""Minimal Discord bot entry point.
+
+This module only handles bot setup and command dispatching. Plain-text messages
+(``/skill ...``) are routed via :func:`bot.command_dispatch.dispatch`; native
+slash commands (which give Discord's autocomplete picker) are registered by
+:func:`bot.slash_commands.register_slash_commands`. All command logic lives in
+dedicated modules (``skill_roll``, ``resource_roll``, ``roll_tables``,
+``help_command``, ``dice_roll``).
+"""
+
 import logging
-import random
+import os
 
 import discord
 from discord.ext import commands
 
-DISCORD_BOT_TOKEN = os.getenv('DISCORD_TOKEN')
+from bot.command_dispatch import dispatch
+from bot.commands.roll_tables import RollTable, load_custom_tables
+from bot.slash_commands import register_slash_commands, set_custom_tables_store
+
+DISCORD_BOT_TOKEN = os.getenv("DISCORD_TOKEN")
 if not DISCORD_BOT_TOKEN:
-    raise ValueError("Environment variable DISCORD_TOKEN not set!")
+    raise ValueError(
+        "Environment variable DISCORD_TOKEN not set! Set it before starting the bot."
+    )
 
 BotIntents = discord.Intents.default()
 BotIntents.message_content = True
@@ -15,115 +30,39 @@ BotIntents.members = True
 
 bot = commands.Bot(command_prefix="!", intents=BotIntents)
 
-DICE_VALUE2IMAGE_STR = {
-    -1: ":brown_square: ",
-    0: ":white_large_square: ",
-    1: ":green_square: ",
-}
-
-SKILL_VALUE2NAME = {
-    12: "Legendary+++",
-    11: "Legendary+++",
-    10: "Legendary++",
-    9: "Legendary+",
-    8: "Legendary",
-    7: "Epic",
-    6: "Fantastic",
-    5: "Superb",
-    4: "Great",
-    3: "Good",
-    2: "Fair",
-    1: "Average",
-    0: "Mediocre",
-    -1: "Poor",
-    -2: "Terrible",
-    -3: "Terrible+",
-    -4: "Terrible++",
-    -5: "Terrible+++",
-    -6: "Terrible++++",
-}
-SKILL_NAME2VALUE = {v: k for k, v in SKILL_VALUE2NAME.items()}
-
-
-def roll_fate_dice(number_dice: int) -> tuple[str, int]:
-    rolls = [random.randint(-1, 1) for _ in range(number_dice)]
-    value = sum(rolls)
-    s = " ".join([DICE_VALUE2IMAGE_STR[v] for v in rolls])
-    return s, value
-
-
-def parse_roll_command(user_input: str) -> tuple[str, int]:
-    """
-    Expecting one of these input formats:
-    * /roll
-    * /roll climbing
-    * /roll acrobticts +2
-    """
-    user_input = user_input.lower().removeprefix('/roll ').strip()
-    words = user_input.split()
-
-    if len(words) == 0:
-        return "skill", 0
-
-    if len(words) == 1:
-        return words[0], 0
-    else:
-        try:
-            skill_modifier = int(words[1])
-        except Exception:
-            # todo: add warning or something
-            skill_modifier = 0
-        return words[0], skill_modifier
+# User-created tables, loaded from disk at startup and persisted on changes.
+# Shared with the native slash-command path so both see the same objects.
+CUSTOM_TABLES: dict[str, RollTable] = load_custom_tables()
+set_custom_tables_store(CUSTOM_TABLES)
+register_slash_commands(bot)
 
 
 @bot.event
 async def on_ready():
-    print(f"Super Fate Bot started: {bot.user.name}")
+    # Sync native slash commands so Discord shows them in the '/' picker.
+    # First-time sync can take up to an hour to propagate globally.
+    await bot.tree.sync()
+    if bot.user:
+        print(f"Super Fate Bot started: {bot.user.name}")
 
 
 @bot.event
 async def on_message(message):
-    if message.author == bot.user:
+    # Skip our own messages and any slash-command interactions (discord.py's
+    # command tree handles those natively via the registered app commands).
+    if message.author == bot.user or message.interaction is not None:
         return
 
-    msg = message.content
-    if msg.lower().startswith("/roll"):
-        try:
-            skill_name, skill_modifier = parse_roll_command(msg)
-            dice_result_str, roll_value = roll_fate_dice(4)
-
-            bot_reply_msg = (
-                f"{message.author.name}: Your {skill_name}({skill_modifier:+}) check {dice_result_str}\n"
-                f"=> {roll_value:+}{skill_modifier:+} = **{roll_value+skill_modifier:+} "
-                f"[{SKILL_VALUE2NAME.get(roll_value + skill_modifier, "Extrem!!")}]**"
-            )
-            await message.reply(bot_reply_msg)
-
-        except Exception as e:
-            await message.reply(f"Uhhhh! Internal error: {e!r}")
-
-    if "shit" in message.content.lower():
-        await message.delete()
-        await message.channel.send(f"{message.author.mention} - dont use that word!")
-
-    await bot.process_commands(message)
-
-
-# Irrelevant commands from tutorial :-)
-@bot.command()
-async def hello(ctx):
-    await ctx.send(f"Hello {ctx.author.mention}!")
-
-
-@bot.command()
-async def reply(ctx):
-    await ctx.reply("This is a reply to your message!")
+    reply = dispatch(message.content, CUSTOM_TABLES)
+    if reply:
+        await message.reply(reply)
 
 
 def main():
-    log_handler = logging.FileHandler(
-        filename="discord.log", encoding="utf-8", mode="w"
-    )
+    # Log file location is configurable so containerized deployments can put
+    # it on the persistent data volume (see compose.yml).
+    log_file = os.getenv("BOT_LOG_FILE", "discord.log")
+    log_handler = logging.FileHandler(filename=log_file, encoding="utf-8", mode="w")
     bot.run(DISCORD_BOT_TOKEN, log_handler=log_handler, log_level=logging.DEBUG)
 
 
