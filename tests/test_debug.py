@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bot import command_utils  # noqa: E402
 from bot.command_dispatch import dispatch  # noqa: E402
+from bot.commands import attack_defend, skill_roll  # noqa: E402
 from bot.domain.table import load_tables  # noqa: E402
 
 

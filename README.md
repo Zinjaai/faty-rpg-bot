@@ -4,7 +4,7 @@ A Discord bot for rolling dice and running checks according to the **Fate** tabl
 
 Want to add the bot to your own server? [Invite link](https://discord.com/oauth2/authorize?client_id=1535572945194319982)
 
-> **Note:** All commands also exist as native Discord slash commands, so they appear in the `/` picker with argument previews (see `bot/slash_commands.py`). The first sync after deploying may take up to an hour to show everywhere; if a command doesn't appear, re-invite the bot using the link above (it includes the required `applications.commands` scope).
+> **Note:** Commands are plain text — just type them in the chat (e.g. `/skill climbing +2`). To enable the "Message Content Intent" in the Discord Developer Portal (Bot settings), which the bot needs to read messages.
 
 ## Commands
 
