@@ -4,8 +4,8 @@ This module only handles bot setup and command dispatching. Plain-text messages
 (``/skill ...``) are routed via :func:`bot.command_dispatch.dispatch`; native
 slash commands (which give Discord's autocomplete picker) are registered by
 :func:`bot.slash_commands.register_slash_commands`. All command logic lives in
-dedicated modules (``skill_roll``, ``resource_roll``, ``roll_tables``,
-``help_command``, ``dice_roll``).
+dedicated modules (``skill_roll``, ``attack_defend``, ``resource_roll``,
+``roll_tables``, ``help_command``, ``dice_roll``).
 """
 
 import logging
@@ -50,7 +50,7 @@ async def on_ready():
 async def on_message(message):
     # Skip our own messages and any slash-command interactions (discord.py's
     # command tree handles those natively via the registered app commands).
-    if message.author == bot.user or message.interaction is not None:
+    if message.author == bot.user or message.interaction_metadata is not None:
         return
 
     reply = dispatch(message.content, CUSTOM_TABLES)

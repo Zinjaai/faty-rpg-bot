@@ -23,31 +23,12 @@ Special outcomes:
 from __future__ import annotations
 
 import random
-import re
 
-# Matches: optional count, then d/w separator, then sides.
-# Examples accepted: "d6", "2d8", "3w20", "10W4"
-_DICE_RE = re.compile(r"^(\d*)[dDwW](\d+)$")
+from bot.command_utils import parse_dice_spec, strip_prefix
 
 # All recognized command prefixes for resource rolls, sorted longest-first
 # so that /resource is matched before /r.
 _RES_PREFIXES = ("/resource", "/r")
-
-
-def _strip_res_prefix(msg: str) -> str | None:
-    """Strip the command prefix from *msg*, returning the remainder.
-
-    Returns *None* if no recognized resource-roll prefix is found.
-    Prefixes are checked longest-first so /resource matches before /r,
-    and a word boundary is required (``/rope`` must not match ``/r``).
-    """
-    stripped = msg.strip()
-    lower = stripped.lower()
-    for prefix in _RES_PREFIXES:
-        remainder = stripped[len(prefix) :]
-        if lower.startswith(prefix) and (not remainder or remainder[0] == " "):
-            return remainder.strip()
-    return None
 
 
 def parse_res_command(msg: str) -> tuple[str, int, int] | None:
@@ -56,41 +37,33 @@ def parse_res_command(msg: str) -> tuple[str, int, int] | None:
     Accepts /resource and its short alias /r as equivalent prefixes.
     Returns *None* when the message does not match the expected syntax.
     """
-    remainder = _strip_res_prefix(msg)
+    remainder = strip_prefix(msg, _RES_PREFIXES)
     if remainder is None:
         return None
 
-    parts = remainder.split(None, 2) if remainder else []
-    if len(parts) < 1:
-        # Bare command with no arguments -> usage hint handled by caller.
+    # Bare command with no arguments -> usage hint handled by caller.
+    parts = remainder.split(None, 2)
+    if not parts:
         return None
 
-    first_token = parts[0].lower()
+    resource_name = parts[0].lower()
 
     # A bare dice spec as the first token (e.g. "/r 5d5") is invalid —
-    # /res requires a resource name. Return None to trigger usage hint.
-    if _DICE_RE.match(first_token):
+    # /resource requires a resource name.
+    if parse_dice_spec(resource_name) is not None:
         return None
 
-    resource_name = first_token
-    dice_spec = parts[1] if len(parts) > 1 else ""
-
-    if not dice_spec:
-        # No dice spec given -> default to 1d6.
+    # No dice spec given -> default to 1d6. With a second token it must be a
+    # valid dice spec, otherwise the syntax is wrong -> usage hint.
+    if len(parts) < 2:
         return resource_name, 1, 6
 
-    match = _DICE_RE.match(dice_spec)
-    if not match:
+    # parse_dice_spec enforces the shared bounds; a trailing modifier is
+    # accepted and ignored, since a resource roll has no modifier.
+    parsed = parse_dice_spec(parts[1])
+    if parsed is None:
         return None
-
-    count_str, sides_str = match.groups()
-    num_dice = int(count_str) if count_str else 1
-    sides = int(sides_str)
-
-    # Sanity bounds to avoid abuse / silly values.
-    num_dice = max(1, min(num_dice, 100))
-    sides = max(2, min(sides, 1000))
-
+    num_dice, sides, _ = parsed
     return resource_name, num_dice, sides
 
 
@@ -132,10 +105,6 @@ def handle_res_command(msg: str) -> str | None:
 
     Returns a reply string or *None* if this isn't a resource-roll command.
     """
-    # Only handle if it looks like one of our prefixes.
-    if _strip_res_prefix(msg) is None:
-        return None
-
     parsed = parse_res_command(msg)
     if parsed is None:
         return (

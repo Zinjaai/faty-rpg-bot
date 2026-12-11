@@ -9,13 +9,15 @@ Guidelines for AI agents (and humans) working on this repository.
 | `main.py` | **Minimal** entry point — bot setup + dispatch wiring only. Log file path configurable via `BOT_LOG_FILE` env var (default: `discord.log`). Do NOT add business logic here. |
 | `bot/command_dispatch.py` | Pure message router: maps a message string to the right handler, no Discord imports. |
 | `bot/slash_commands.py` | Native Discord slash commands (`/skill`, `/s`, `/dice`, `/d`, `/resource`, `/r`, `/table`, `/t`, `/help`): spec-driven wrappers that rebuild the canonical `/command args` text and route through `dispatch()`. Option tooltips come from `_OPTION_DESCRIPTIONS`; picker descriptions from `_COMMAND_SPECS`. |
-| `bot/definitions/` | Shared static data: Fate dice emojis, skill ladder labels, built-in roll tables. |
+| `bot/command_utils.py` | **Helpers** shared by several command modules: prefix matching/stripping (`strip_prefix`, `matches_any`), dice-spec parsing and bounds (`parse_dice_spec`, `clamp_dice`), 4dF rolling and the ``**name**: dice`` / ``=> total [Quality]`` header (`roll_fate_dice`, `format_fate_roll`), and the `vs ±N` clause (`split_trailing_vs`, `split_modifiers`, `parse_signed_int`). Free of Discord imports and of state; **not** part of `definitions/` (that stays static data only). Add a helper here instead of copying it into a second command module. |
+| `bot/definitions/` | Shared static data: Fate dice emojis, skill ladder labels, attack/defend outcome text and the `STYLE_MARGIN` threshold (`combat.py`), built-in roll tables. |
 | `bot/commands/skill_roll.py` | `/skill`, `/s` `[name] [+mod] [vs +N\|vs N]` — Fate 4dF skill checks, incl. contested rolls vs. fixed difficulty (overcome only). Note: `/r` is resource-only. |
+| `bot/commands/attack_defend.py` | `/attack` (alias `/a`), `/defend` `<attribute> [+mod] [vs ±N\|vs N]` — Fate Core attack/defend action rolls, incl. static opposition values with outcome explanations (hits, boosts, success with style). No `/d` alias: it belongs to `/dice`. |
 | `bot/commands/dice_roll.py` | `/dice`, `/d` `[x]dy[+/-mod]` — Arbitrary dice rolls |
 | `bot/commands/resource_roll.py` | `/resource`, `/r` `<name> [x]dy` — Resource usage rolls (xdy). Max = greater success with style, but may also cost the resource. |
 | `bot/commands/roll_tables.py` | `/table`, `/t` (`list` subcommand to list) — Weighted random tables + persistence (`roll_tables.json` at project root; override path via `ROLL_TABLES_FILE` env var for Docker volume mounts) |
 | `bot/commands/help_command.py` | `/help` — Dynamic help text from command registry |
-| `tests/test_debug.py` | Test/debug harness: single-command simulation, REPL, smoke tests |
+| `tests/test_debug.py` | Test/debug harness: single-command simulation, REPL, and the built-in suite (`--test`) — routing cases plus deterministic outcome-text cases in `OUTCOME_CASES` |
 
 ## Adding a New Roll/Command Module
 
@@ -24,7 +26,9 @@ When introducing a new slash-command (e.g. `/combat`, `/initiative`, etc.):
 1. **Create a dedicated module** (`bot/commands/<command_name>.py`) with:
    - A `handle_<name>_command(msg: str) -> str | None` entry point that returns a reply string or `None`.
    - Parsing, rolling logic, and formatting all inside that module.
-   - No imports from `main.py` (avoid circular dependencies).
+   - No imports from `main.py` (avoid circular dependencies), and no imports
+     from other `bot/commands/*` modules — reuse `bot/command_utils.py`
+     instead of reaching into a sibling command.
 
 2. **Register in the help system** — In `bot/commands/help_command.py`, add a `register_command(CommandInfo(...))` call inside `_register_all()`:
    ```python
@@ -36,15 +40,19 @@ When introducing a new slash-command (e.g. `/combat`, `/initiative`, etc.):
    ))
    ```
 
-3. **Wire into the dispatcher** — Add one `elif` branch in `bot/command_dispatch.py`'s `dispatch()`:
+3. **Wire into the dispatcher** — Add a prefix tuple and one `elif` branch in
+   `bot/command_dispatch.py`'s `dispatch()`:
    ```python
-   elif _starts_with_word(stripped, "/yourcmd"):
+   _YOURCMD_PREFIXES = ("/yourcmd", "/yc")   # longest first
+   ...
+   elif matches_any(stripped, _YOURCMD_PREFIXES):
        return handle_yourcmd_command(msg)
    ```
    And add the corresponding import at the top of that file.
-   Use `_starts_with_word()` (not raw `startswith`) so short aliases like `/d`
-   don't swallow unrelated commands. (`main.py` only calls `dispatch()` — it
-   should not change.)
+   Use `matches_any()` (not raw `startswith`) so short aliases like `/d`
+   don't swallow unrelated commands (`/defending` must not match `/d`);
+   keep the same prefixes, longest-first, in the handler via `strip_prefix()`.
+   (`main.py` only calls `dispatch()` — it should not change.)
 
 4. **Update this file** — Add the new module to the Project Structure table above.
 
@@ -69,7 +77,9 @@ If you add, rename, or remove a command:
 - Return `str | None` from command handlers (`None` = not my command / no reply).
 - Keep error handling in the dispatcher (`main.py`), not inside individual modules, unless the module needs to produce user-friendly error messages.
 - Use emoji prefixes for Discord output consistency (e.g. `:game_die:` for rolls, `:book:` for help).
-- Put shared static data (dice emojis, skill ladder labels, built-in tables) in `bot/definitions/`, not inline in command modules.
+- Put shared static data (dice emojis, skill ladder labels, outcome text, built-in tables) in `bot/definitions/`, not inline in command modules.
+- Put shared *behaviour* (parsing, rolling, formatting) in `bot/command_utils.py`, not in a second command module. Command modules must not import from each other — a `from bot.commands.X import ...` in `bot/commands/Y` means the logic belongs in `command_utils.py`.
+- Resolve outcome-dependent text by classifying the margin once into a `bot.definitions.combat.Outcome` and calling exactly one text builder. Don't build all variants and pick one.
 
 ## Testing Commands Locally
 
@@ -77,14 +87,15 @@ If you add, rename, or remove a command:
 # Syntax check all files
 .venv/bin/python -m py_compile main.py bot/command_dispatch.py bot/commands/*.py tests/test_debug.py
 
-# Quick smoke test of a command module (without Discord connection)
-.venv/bin/python -c "from bot.commands.resource_roll import handle_res_command; print(handle_res_command('/res wood 2d6'))"
-
-# Full built-in smoke suite / REPL / single command via the test harness
+# Full built-in suite (routing + deterministic outcome text) / REPL / one command
 .venv/bin/python tests/test_debug.py --test
 .venv/bin/python tests/test_debug.py --repl
 .venv/bin/python tests/test_debug.py "/skill climbing +2"
 ```
+
+Dice output is random, so assert on the *text* of a roll rather than its value:
+stub the dice in the module that imported it (`attack_defend.roll_fate_dice = ...`),
+the way `OUTCOME_CASES` in `tests/test_debug.py` does.
 
 ## What NOT to Do
 

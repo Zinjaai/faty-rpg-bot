@@ -8,21 +8,24 @@ both the live bot (:mod:`main`) and the test/debug harness
 
 from __future__ import annotations
 
+from bot.command_utils import matches_any
+from bot.commands.attack_defend import handle_attack_command, handle_defend_command
 from bot.commands.dice_roll import handle_dice_command
 from bot.commands.help_command import handle_help_command
 from bot.commands.resource_roll import handle_res_command
 from bot.commands.roll_tables import RollTable, handle_table_command
 from bot.commands.skill_roll import handle_skill_command
 
-
-def _starts_with_word(text: str, prefix: str) -> bool:
-    """Return True if *text* starts with *prefix* followed by a word boundary.
-
-    ``_starts_with_word("/s climbing", "/s")`` is True; ``_starts_with_word(
-    "//skating", "/s")`` and bare ``"/sk"`` are False. A message that equals
-    the prefix exactly (e.g. ``"/r"``) also matches.
-    """
-    return text == prefix or text.startswith(prefix + " ")
+# Routing table: prefixes (longest first) -> the handler that owns them.
+# The short aliases live here rather than in the handlers so that routing and
+# the word-boundary rules are stated once. ``/d`` belongs to /dice, which is
+# why /defend has no short alias.
+_SKILL_PREFIXES = ("/skill", "/s")
+_ATTACK_PREFIXES = ("/attack", "/a")
+_DEFEND_PREFIXES = ("/defend",)
+_DICE_PREFIXES = ("/dice", "/d")
+_RESOURCE_PREFIXES = ("/resource", "/r")
+_TABLE_PREFIXES = ("/table", "/t")
 
 
 def dispatch(
@@ -40,25 +43,29 @@ def dispatch(
     stripped = msg.strip().lower()
 
     try:
-        if stripped.startswith("/help"):
+        if matches_any(stripped, ("/help",)):
             return handle_help_command(msg)
 
-        # Skill checks: /skill and short alias /s (word boundary enforced inside).
-        elif _starts_with_word(stripped, "/skill") or _starts_with_word(stripped, "/s"):
+        # Skill checks: /skill and short alias /s.
+        elif matches_any(stripped, _SKILL_PREFIXES):
             return handle_skill_command(msg)
 
+        # Attack/defend conflict rolls: /attack (short alias /a) and /defend.
+        elif matches_any(stripped, _ATTACK_PREFIXES):
+            return handle_attack_command(msg)
+        elif matches_any(stripped, _DEFEND_PREFIXES):
+            return handle_defend_command(msg)
+
         # Arbitrary dice rolls: /dice and short alias /d.
-        elif _starts_with_word(stripped, "/dice") or _starts_with_word(stripped, "/d"):
+        elif matches_any(stripped, _DICE_PREFIXES):
             return handle_dice_command(msg)
 
         # Resource rolls: /resource and short alias /r.
-        elif _starts_with_word(stripped, "/resource") or _starts_with_word(
-            stripped, "/r"
-        ):
+        elif matches_any(stripped, _RESOURCE_PREFIXES):
             return handle_res_command(msg)
 
-        # Roll tables: /t (short) and /table.
-        elif _starts_with_word(stripped, "/table") or _starts_with_word(stripped, "/t"):
+        # Roll tables: /table and short alias /t.
+        elif matches_any(stripped, _TABLE_PREFIXES):
             return handle_table_command(msg, custom_tables)
 
     except (ValueError, KeyError, OSError) as e:

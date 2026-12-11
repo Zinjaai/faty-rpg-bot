@@ -12,6 +12,8 @@ Want to add the bot to your own server? [Invite link](https://discord.com/oauth2
 |---|---|
 | `/help` `[command]` | Show all commands, or details for one (e.g. `/help skill`) |
 | `/skill` `/s` `[name] [+mod] [vs +N\|vs N]` | Roll 4dF Fate dice for a skill check — optionally against a fixed difficulty |
+| `/attack` `/a` `<attribute> [+mod] [vs ±N\|vs N]` | Attack action roll — optionally against a static opposition value (hits, boosts, success with style) |
+| `/defend` `<attribute> [+mod] [vs ±N\|vs N]` | Defend action roll — optionally against a static attack value (avoid it, or suffer a hit) *(no short alias: `/d` belongs to `/dice`)* |
 | `/dice` `/d` `[x]dy[+/-mod]` | Arbitrary dice roll (supports `d` or `w` as separator, optional modifier) |
 | `/resource` `/r` `<name> [x]dy` | Resource usage roll — **1** = downgrade; max = greater success *with style*, but may also cost you the resource |
 | `/table list` `/t list` | List all available roll tables |
@@ -46,6 +48,31 @@ Append `vs +N` or `vs N` to roll an **overcome** check against a fixed target va
 
 The result must exceed the target to succeed; ties go to the obstacle. A margin of **3 or more shifts** is a success *with style*.
 
+## Attack & Defend Rolls (`/attack` `/a`, `/defend`)
+
+Rolls 4dF for an attribute (the attribute name is required), with an optional trailing `+/-mod`. Add `vs ±N` (or `vs N`) to roll against a **static opposition value** — only you roll dice; the result is compared directly to that value and the outcome explains what it causes, per the Fate Core rules for the attack and defend actions.
+
+```
+/attack fight +1 vs -3
+**fight**: :green_square:  :green_square:  :brown_square:  :brown_square:
+=> +1+1 = **+2 [Fair]**
+:scales: vs **-3** (static opposition)
+:sparkles: **Success with style** (+5 shifts) — inflict a **5-shift hit**, or take a **4-shift hit** and gain a :sparkles: **boost** instead.
+
+/defend athletics +2 vs +3
+**athletics**: :green_square:  :green_square:  :brown_square:  :brown_square:
+=> +1+2 = **+3 [Good]**
+:scales: vs **+3** (static opposition)
+:broken_heart: **Failure** (1 shift) — the attack lands: suffer a **1-shift hit** (take stress or consequences, or be taken out of the conflict).
+```
+
+| Result | Attack | Defend |
+|---|---|---|
+| Failure | No harm inflicted; the target's defend succeeded | You suffer a hit of that many shifts (stress/consequences, or taken out) |
+| Tie | No harm, but you gain a **boost** | You grant your opponent a **boost** |
+| Success | Inflict a hit equal to the shifts | You avoid the attack / advantage attempt |
+| Success with style (3+ shifts) | As a success, plus a **boost** (or trade one shift of the hit for it) | Avoid the attack **and** gain a **boost** |
+
 ## Resource Rolls (`/resource`, `/r`)
 
 - `/resource wood` → 1d6 (default)
@@ -75,3 +102,16 @@ Custom tables persist in `roll_tables.json`. In Docker deployments the file is s
 ## For Contributors / AI Agents
 
 See [AGENTS.md](AGENTS.md) for project structure, guidelines on adding new commands, and how the registry-driven help system works.
+
+Shared parsing/rolling/formatting helpers live in `bot/command_utils.py`; shared static data (dice faces, skill ladder, outcome text) lives in `bot/definitions/`.
+
+```bash
+# Syntax check
+python -m py_compile main.py bot/*.py bot/commands/*.py bot/definitions/*.py tests/test_debug.py
+
+# Built-in test suite: routing + deterministic outcome-text assertions
+python tests/test_debug.py --test
+
+# Try a single command without connecting to Discord
+python tests/test_debug.py "/attack fight +2 vs -1"
+```
