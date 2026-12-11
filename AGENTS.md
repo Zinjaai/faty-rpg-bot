@@ -15,7 +15,8 @@ Guidelines for AI agents (and humans) working on this repository.
 | `bot/commands/attack_defend.py` | `/attack` (alias `/a`), `/defend` `<attribute> [+mod] [vs ±N\|vs N]` — Fate Core attack/defend action rolls, incl. static opposition values with outcome explanations (hits, boosts, success with style). No `/d` alias: it belongs to `/dice`. |
 | `bot/commands/dice_roll.py` | `/dice`, `/d` `[x]dy[+/-mod]` — Arbitrary dice rolls |
 | `bot/commands/resource_roll.py` | `/resource`, `/r` `<name> [x]dy` — Resource usage rolls (xdy). Max = greater success with style, but may also cost the resource. |
-| `bot/commands/roll_tables.py` | `/table`, `/t` (`list` subcommand to list) — Weighted random tables + persistence (`roll_tables.json` at project root; override path via `ROLL_TABLES_FILE` env var for Docker volume mounts) |
+| `bot/domain/table.py` | Composite `Table` model (entries are `LeafTableEntry` or owned subtable `Table`s, keyed by text/name) + JSON repository `load_tables`/`save_tables` (`roll_tables.json` at project root; override path via `ROLL_TABLES_FILE` env var for Docker volume mounts) |
+| `bot/commands/roll_tables.py` | `/table`, `/t` (`list`, `show`, `new`, `add`, `delete` subcommands) — command parsing/formatting on top of the domain tables |
 | `bot/commands/help_command.py` | `/help` — Dynamic help text from command registry |
 | `tests/test_debug.py` | Test/debug harness: single-command simulation, REPL, and the built-in suite (`--test`) — routing cases plus deterministic outcome-text cases in `OUTCOME_CASES` |
 

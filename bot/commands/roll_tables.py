@@ -1,17 +1,18 @@
 """Roll tables for the Fate RPG bot.
 
-Provides built-in Fate-flavored tables (weather, random events, NPC aspects,
-scene complications, story twists) plus support for user-created tables that
-are persisted to a JSON file so they survive restarts.
+Provides built-in Fate-flavored tables plus user-created tables persisted to a
+JSON file (see :mod:`bot.domain.table`). Tables are composite: an entry is
+either a text leaf or an owned subtable.
 
 Table syntax used by the Discord commands:
 
     /t | /table                  -> alias pair for the same command family
     /t list                      -> list all available tables
     /t <name> [n]                -> roll on a table (weighted), n times
-    /t show <name>               -> show entries and weights of a table
+    /t show <name>               -> show the entry tree with weights
     /table new <name> :: e1~w | e2 | e3~5   -> create/replace a table
-    /table delete <name>         -> remove a custom table
+    /table add <parent[/sub...]> <sub[~w]> :: e1 | e2~3  -> add a subtable
+    /table delete <name[/sub...]>  -> remove a custom table or subtable
 
 Entries are separated by ``|``; an optional ``~weight`` (default 1) makes the
 selection weighted, just like drawing cards from a bag.
@@ -19,122 +20,19 @@ selection weighted, just like drawing cards from a bag.
 
 from __future__ import annotations
 
-import json
-import os
-import random
-import re
-from dataclasses import dataclass, field
-from pathlib import Path
-
 from bot.definitions.builtin_tables import get_builtin_tables
-
-# Persisted at the project root (two levels up from this module) so user
-# tables survive restarts regardless of where the code lives.
-# Override with ROLL_TABLES_FILE for containerized deployments (e.g. mount a
-# volume and point it at /data/roll_tables.json).
-TABLES_FILE = Path(
-    os.environ.get("ROLL_TABLES_FILE")
-    or Path(__file__).resolve().parents[2] / "roll_tables.json"
+from bot.domain.table import (
+    MAX_DEPTH,
+    NAME_RE,
+    RollResult,
+    Table,
+    save_tables,
 )
 
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
+BUILTIN_TABLES: dict[str, Table] = get_builtin_tables()
 
 
-@dataclass
-class RollTable:
-    name: str
-    description: str = ""
-    entries: list[tuple[str, int]] = field(default_factory=list)
-
-    def is_valid(self) -> bool:
-        return bool(self.entries) and all(text.strip() for text, _ in self.entries)
-
-    def total_weight(self) -> int:
-        return sum(weight for _, weight in self.entries)
-
-    def roll_once(self) -> str:
-        """Weighted random pick. Raises ValueError on an empty table."""
-        if not self.entries:
-            raise ValueError(f"Table '{self.name}' is empty")
-        texts = [text for text, _ in self.entries]
-        weights = [weight for _, weight in self.entries]
-        return random.choices(texts, weights=weights, k=1)[0]
-
-    def roll(self, times: int = 1) -> list[str]:
-        return [self.roll_once() for _ in range(max(1, times))]
-
-    def to_dict(self) -> dict:
-        return {
-            "name": self.name,
-            "description": self.description,
-            "entries": [
-                {"text": text, "weight": weight} for text, weight in self.entries
-            ],
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict) -> RollTable:
-        entries = [
-            (str(e["text"]), max(1, int(e.get("weight", 1))))
-            for e in data.get("entries", [])
-        ]
-        return cls(
-            name=str(data.get("name", "")),
-            description=str(data.get("description", "")),
-            entries=entries,
-        )
-
-
-# ---------------------------------------------------------------------------
-# Built-in tables (defined in bot/definitions/builtin_tables.py; loaded here
-# as RollTable objects for the shared helper functions below).
-# ---------------------------------------------------------------------------
-
-BUILTIN_TABLES: dict[str, RollTable] = {
-    name: RollTable.from_dict(
-        {
-            "name": d["name"],
-            "description": d["description"],
-            "entries": [{"text": t, "weight": w} for t, w in d["entries"]],
-        }
-    )
-    for name, d in get_builtin_tables().items()
-}
-
-
-# ---------------------------------------------------------------------------
-# Persistence & parsing helpers
-# ---------------------------------------------------------------------------
-
-
-def load_custom_tables(path: Path = TABLES_FILE) -> dict[str, RollTable]:
-    """Load user-created tables from the JSON file (if it exists)."""
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError, OSError:
-        return {}
-
-    tables: dict[str, RollTable] = {}
-    for entry in data.get("tables", []):
-        try:
-            table = RollTable.from_dict(entry)
-        except KeyError, TypeError, ValueError:
-            continue
-        if NAME_RE.match(table.name) and table.is_valid():
-            tables[table.name] = table
-    return tables
-
-
-def save_custom_tables(tables: dict[str, RollTable], path: Path = TABLES_FILE) -> None:
-    """Persist all non-builtin tables to the JSON file."""
-    custom = {name: t for name, t in tables.items() if name not in BUILTIN_TABLES}
-    payload = {"tables": [t.to_dict() for t in custom.values()]}
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def all_tables(custom: dict[str, RollTable]) -> dict[str, RollTable]:
+def all_tables(custom: dict[str, Table]) -> dict[str, Table]:
     """Merged view: built-ins first, custom tables override same-named ones."""
     merged = dict(BUILTIN_TABLES)
     merged.update(custom)
@@ -153,8 +51,8 @@ def parse_table_definition(raw: str) -> tuple[list[tuple[str, int]], str | None]
 
     entries: list[tuple[str, int]] = []
     for part in parts:
-        text, _, weight_str = part.rpartition("~")
-        if not _:  # no '~' present
+        text, sep, weight_str = part.rpartition("~")
+        if not sep:
             text, weight_str = part, "1"
         else:
             text = text.strip()
@@ -172,35 +70,75 @@ def parse_table_definition(raw: str) -> tuple[list[tuple[str, int]], str | None]
     return entries, None
 
 
-def format_table_list(tables: dict[str, RollTable]) -> str:
+def _build_table(
+    name: str, definition: str, weight: int = 1
+) -> tuple[Table | None, str | None]:
+    """Build a flat table from the ``e1~w | e2`` syntax; returns (table, error)."""
+    entries, error = parse_table_definition(definition)
+    if error:
+        return None, error
+    try:
+        table = Table.from_entries(name, entries)
+    except ValueError as e:
+        return None, str(e)
+    table.weight = weight
+    return table, None
+
+
+def _pct(weight: int, total: int) -> int:
+    return round(100 * weight / total)
+
+
+def format_table_list(tables: dict[str, Table]) -> str:
     lines = []
     for name, table in sorted(tables.items()):
         marker = "" if name in BUILTIN_TABLES else " *(custom)*"
-        lines.append(f"**{name}**{marker} — {len(table.entries)} entries")
+        subs = len(table.subtables())
+        extra = f", {subs} subtables" if subs else ""
+        lines.append(f"**{name}**{marker} — {len(table.entries)} entries{extra}")
     return "\n".join(lines)
 
 
-def format_table_show(table: RollTable) -> str:
+def _show_lines(table: Table, indent: int) -> list[str]:
     total = table.total_weight()
-    lines = [f"**{table.name}** ({total} total weight)"]
+    pad = "  " * indent
+    lines = []
+    for key, entry in table.entries.items():
+        stats = f"~{entry.weight}, {_pct(entry.weight, total)}%"
+        if isinstance(entry, Table):
+            lines.append(f"{pad}- **{key}** ({stats}) — subtable")
+            lines.extend(_show_lines(entry, indent + 1))
+        else:
+            lines.append(f"{pad}- {key} ({stats})")
+    return lines
+
+
+def format_table_show(table: Table) -> str:
+    lines = [f"**{table.text}** ({table.total_weight()} total weight)"]
     if table.description:
         lines.append(f"_{table.description}_")
-    for text, weight in table.entries:
-        pct = round(100 * weight / total)
-        lines.append(f"- {text} (~{weight}, {pct}%)")
+    lines.extend(_show_lines(table, 0))
     return "\n".join(lines)
 
 
-def format_roll_results(table_name: str, results: list[str]) -> str:
+def format_roll_results(table_name: str, results: list[RollResult]) -> str:
+    def label(r: RollResult) -> str:
+        return " > ".join((table_name, *r.path))
+
     if len(results) == 1:
-        return f":game_die: **{table_name}**: {results[0]}"
-    listing = "\n".join(f"{i}. {r}" for i, r in enumerate(results, start=1))
+        return f":game_die: **{label(results[0])}**: {results[0].text}"
+    listing = "\n".join(
+        f"{i}. {' > '.join(r.path) + ': ' if r.path else ''}{r.text}"
+        for i, r in enumerate(results, start=1)
+    )
     return f":game_die: **{table_name}** ({len(results)} rolls):\n{listing}"
 
 
-def _handle_new_table(
-    args: list[str], custom_tables: dict[str, RollTable]
-) -> str | None:
+def _no_table(name: str) -> str:
+    return f"No table named '{name}'. Use `/table list` to see all tables."
+
+
+def _handle_new_table(args: list[str], custom_tables: dict[str, Table]) -> str | None:
     """Handle `/table new <name> :: entry~weight | entry2 | ...`."""
     if len(args) < 3:
         return (
@@ -213,38 +151,105 @@ def _handle_new_table(
         return (
             f"Invalid table name '{name}'. Use 2-32 chars: letters, digits, `-`, `_`."
         )
-    entries, error = parse_table_definition(definition)
-    if error:
+    table, error = _build_table(name, definition)
+    if error or table is None:
         return error
-    custom_tables[name] = RollTable(name=name, entries=entries)
-    save_custom_tables(custom_tables)
-    return f"Created table **{name}** with {len(entries)} entries. Try `/table {name}`!"
+    custom_tables[name] = table
+    save_tables(custom_tables)
+    return (
+        f"Created table **{name}** with {len(table.entries)} entries. "
+        f"Try `/table {name}`!"
+    )
+
+
+def _handle_add_subtable(
+    args: list[str], custom_tables: dict[str, Table]
+) -> str | None:
+    """Handle `/table add <parent[/sub...]> <sub[~weight]> :: entries`."""
+    usage = (
+        "Usage: `/table add <parent[/sub...]> <name[~weight]> :: entry1 | entry2~3`"
+    )
+    if len(args) < 3 or "::" not in args[2]:
+        return usage
+    head, _, definition = args[2].partition("::")
+    tokens = head.split()
+    if len(tokens) != 2:
+        return usage
+
+    path = tokens[0].lower().split("/")
+    sub_name, sep, weight_str = tokens[1].lower().partition("~")
+    try:
+        weight = int(weight_str) if sep else 1
+    except ValueError:
+        return f"Invalid weight '{weight_str}'."
+    if not NAME_RE.match(sub_name):
+        return (
+            f"Invalid subtable name '{sub_name}'. "
+            "Use 2-32 chars: letters, digits, `-`, `_`."
+        )
+
+    root = custom_tables.get(path[0])
+    if root is None:
+        if path[0] in BUILTIN_TABLES:
+            return f"'{path[0]}' is a built-in table and cannot be modified."
+        return _no_table(path[0])
+    parent = root.find(path[1:])
+    if parent is None:
+        return f"No subtable '{'/'.join(path)}'."
+    if len(path) + 1 > MAX_DEPTH:
+        return f"Tables can be nested at most {MAX_DEPTH} levels deep."
+
+    sub, error = _build_table(sub_name, definition, weight)
+    if error or sub is None:
+        return error
+    try:
+        parent.add_entry(sub)
+    except ValueError as e:
+        return str(e)
+    save_tables(custom_tables)
+    return (
+        f"Added subtable **{sub_name}** ({len(sub.entries)} entries) "
+        f"to **{'/'.join(path)}**."
+    )
 
 
 def _handle_delete_table(
-    args: list[str], custom_tables: dict[str, RollTable]
+    args: list[str], custom_tables: dict[str, Table]
 ) -> str | None:
-    """Handle `/table delete <name>`."""
-    name = args[2].strip().lower() if len(args) > 2 else ""
-    if name in BUILTIN_TABLES:
-        return f"'{name}' is a built-in table and cannot be deleted."
-    if name not in custom_tables:
-        return f"No table named '{name}'. Use `/table list` to see all tables."
-    del custom_tables[name]
-    save_custom_tables(custom_tables)
-    return f"Deleted table **{name}**."
+    """Handle `/table delete <name[/sub...]>`."""
+    path = args[2].strip().lower().split("/") if len(args) > 2 else [""]
+    if path[0] in BUILTIN_TABLES and path[0] not in custom_tables:
+        return f"'{path[0]}' is a built-in table and cannot be deleted."
+    root = custom_tables.get(path[0])
+    if root is None:
+        return _no_table(path[0])
+
+    if len(path) == 1:
+        del custom_tables[path[0]]
+    else:
+        parent = root.find(path[1:-1])
+        if parent is None or not isinstance(parent.entries.get(path[-1]), Table):
+            return f"No subtable '{'/'.join(path)}'."
+        if len(parent.entries) == 1:
+            return (
+                f"'{'/'.join(path[:-1])}' would be left empty; "
+                "delete the parent instead."
+            )
+        del parent.entries[path[-1]]
+    save_tables(custom_tables)
+    return f"Deleted table **{'/'.join(path)}**."
 
 
-def _handle_show_table(args: list[str], tables: dict[str, RollTable]) -> str | None:
+def _handle_show_table(args: list[str], tables: dict[str, Table]) -> str | None:
     """Handle `/table show <name>`."""
     name = args[2].strip().lower() if len(args) > 2 else ""
     table = tables.get(name)
     if not table:
-        return f"No table named '{name}'. Use `/table list` to see all tables."
+        return _no_table(name)
     return format_table_show(table)
 
 
-def _handle_roll_table(msg: str, tables: dict[str, RollTable]) -> str | None:
+def _handle_roll_table(msg: str, tables: dict[str, Table]) -> str | None:
     """Handle the default roll form: `/t|/table <name> [times]`."""
     name_parts = msg.strip().split()[1:]
     if not name_parts or name_parts[0].lower() == "list":
@@ -261,15 +266,16 @@ def _handle_roll_table(msg: str, tables: dict[str, RollTable]) -> str | None:
 
     table = tables.get(name)
     if not table:
-        return f"No table named '{name}'. Use `/table list` to see all tables."
-    return format_roll_results(table.name, table.roll(times))
+        return _no_table(name)
+    return format_roll_results(table.text, [table.roll() for _ in range(times)])
 
 
-def handle_table_command(msg: str, custom_tables: dict[str, RollTable]) -> str | None:
+def handle_table_command(msg: str, custom_tables: dict[str, Table]) -> str | None:
     """Handle `/t` and `/table ...` commands. Returns a reply string or None.
 
     *custom_tables* is the mutable user-table store; it is updated in place
-    when tables are created or deleted and persisted via :func:`save_custom_tables`.
+    when tables are created, extended or deleted and persisted via
+    :func:`bot.domain.table.save_tables`.
     """
     args = msg.strip().split(None, 2)
     subcommand = args[1].lower() if len(args) > 1 else "roll"
@@ -278,6 +284,8 @@ def handle_table_command(msg: str, custom_tables: dict[str, RollTable]) -> str |
         return format_table_list(all_tables(custom_tables))
     if subcommand == "new":
         return _handle_new_table(args, custom_tables)
+    if subcommand == "add":
+        return _handle_add_subtable(args, custom_tables)
     if subcommand == "delete":
         return _handle_delete_table(args, custom_tables)
     if subcommand == "show":

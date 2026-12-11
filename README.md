@@ -20,7 +20,8 @@ Want to add the bot to your own server? [Invite link](https://discord.com/oauth2
 | `/table <name>` `[times]` (alias: `/t`) | Roll weighted random entries from a table |
 | `/table show <name>` (`/t show …`) | Show entries and weights of a table |
 | `/table new <name> :: e1~w \| e2 \| ...` (`/t new …`) | Create a custom table (weight optional, default 1) |
-| `/table delete <name>` (`/t delete …`) | Delete a custom table (built-ins are protected) |
+| `/table add <parent[/sub]> <name[~w]> :: e1 \| e2 \| ...` (`/t add …`) | Add a weighted subtable to a custom table |
+| `/table delete <name[/sub]>` (`/t delete …`) | Delete a custom table or subtable (built-ins are protected) |
 
 ## Skill Checks (`/skill`, `/s`)
 
@@ -90,7 +91,8 @@ Built-in tables: `weather`, `random_event`, `npc_mood`, `npc_motivation`, `npc_q
 - `/table random_event 5` — roll five times (`/t random_event 5` also works)
 - `/table show npc_mood` — inspect entries and weights
 - `/table new my_loot :: sword~3 | shield~2 | potion` — create a custom table (weight optional)
-- `/table delete my_loot` — remove a custom table
+- `/table add my_loot gems~2 :: ruby | opal~3` — add a subtable; rolls report the path, e.g. `my_loot > gems: ruby`
+- `/table delete my_loot` — remove a custom table (`my_loot/gems` removes just the subtable)
 
 Custom tables persist in `roll_tables.json`. In Docker deployments the file is stored on a named volume at `/data` (see `compose.yml`). Paths are configurable via environment variables:
 

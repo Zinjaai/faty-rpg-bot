@@ -230,13 +230,23 @@ def _register_all() -> None:
         )
     )
 
+    # /table add
+    register_command(
+        CommandInfo(
+            name="/table add",
+            usage="/table add <parent[/sub...]> <name[~w]> :: entry1 | entry2~w  (short alias: /t)",
+            description="Add a subtable to a custom table; it is picked like an entry (weight optional).",
+            examples=["/t add my_loot gems~2 :: ruby | opal~3"],
+        )
+    )
+
     # /table delete
     register_command(
         CommandInfo(
             name="/table delete",
-            usage="/table delete <name>  (short alias: /t)",
-            description="Delete a custom roll table (built-ins are protected).",
-            examples=["/t delete my_loot"],
+            usage="/table delete <name[/sub...]>  (short alias: /t)",
+            description="Delete a custom roll table or subtable (built-ins are protected).",
+            examples=["/t delete my_loot", "/t delete my_loot/gems"],
         )
     )
 

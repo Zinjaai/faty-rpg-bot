@@ -13,7 +13,8 @@ from bot.commands.attack_defend import handle_attack_command, handle_defend_comm
 from bot.commands.dice_roll import handle_dice_command
 from bot.commands.help_command import handle_help_command
 from bot.commands.resource_roll import handle_res_command
-from bot.commands.roll_tables import RollTable, handle_table_command
+from bot.commands.roll_tables import handle_table_command
+from bot.domain.table import Table
 from bot.commands.skill_roll import handle_skill_command
 
 # Routing table: prefixes (longest first) -> the handler that owns them.
@@ -30,7 +31,7 @@ _TABLE_PREFIXES = ("/table", "/t")
 
 def dispatch(
     msg: str,
-    custom_tables: dict[str, RollTable],
+    custom_tables: dict[str, Table],
 ) -> str | None:
     """Route *msg* to the appropriate command handler.
 
