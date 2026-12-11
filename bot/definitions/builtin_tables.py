@@ -4,10 +4,12 @@ Inspired by Fate Core / SRD conventions: aspects describe the situation,
 complications make scenes interesting, twists change them.
 
 These tables are immutable reference data; user-created tables live in the
-persisted JSON file managed by :mod:`bot.commands.roll_tables`.
+persisted JSON file managed by :mod:`bot.domain.table`.
 """
 
 from __future__ import annotations
+
+from bot.domain.table import Table
 
 # Each entry is (text, weight). Weights are optional in the user-facing table
 # syntax but stored explicitly here; default weight is 1.
@@ -91,47 +93,46 @@ STORY_TWIST_ENTRIES: list[tuple[str, int]] = [
 ]
 
 
-def get_builtin_tables() -> dict[str, dict]:
-    """Return the built-in tables as plain dicts keyed by table name.
-
-    Returns:
-        dict mapping table name -> ``{"name", "description", "entries"}``
-        where ``entries`` is a list of ``(text, weight)`` tuples.
-    """
+def get_builtin_tables() -> dict[str, Table]:
+    """Return the built-in tables keyed by table name."""
+    specs = [
+        (
+            "weather",
+            "Current weather at the scene (roll once per scene or location change)",
+            WEATHER_ENTRIES,
+        ),
+        (
+            "random_event",
+            "Something unexpected happens while the scene plays out",
+            RANDOM_EVENT_ENTRIES,
+        ),
+        (
+            "npc_mood",
+            "How an NPC is feeling right now (an aspect-like mood)",
+            NPC_MOOD_ENTRIES,
+        ),
+        (
+            "npc_motivation",
+            "What an NPC truly wants (use as their motivation aspect)",
+            NPC_MOTIVATION_ENTRIES,
+        ),
+        (
+            "npc_quirk",
+            "A memorable quirk or detail that makes an NPC stand out",
+            NPC_QUIRK_ENTRIES,
+        ),
+        (
+            "scene_complication",
+            "A complication that makes the current scene harder (Fate-style)",
+            SCENE_COMPLICATION_ENTRIES,
+        ),
+        (
+            "story_twist",
+            "A twist to shake up the story between arcs",
+            STORY_TWIST_ENTRIES,
+        ),
+    ]
     return {
-        "weather": {
-            "name": "weather",
-            "description": "Current weather at the scene (roll once per scene or location change)",
-            "entries": WEATHER_ENTRIES,
-        },
-        "random_event": {
-            "name": "random_event",
-            "description": "Something unexpected happens while the scene plays out",
-            "entries": RANDOM_EVENT_ENTRIES,
-        },
-        "npc_mood": {
-            "name": "npc_mood",
-            "description": "How an NPC is feeling right now (an aspect-like mood)",
-            "entries": NPC_MOOD_ENTRIES,
-        },
-        "npc_motivation": {
-            "name": "npc_motivation",
-            "description": "What an NPC truly wants (use as their motivation aspect)",
-            "entries": NPC_MOTIVATION_ENTRIES,
-        },
-        "npc_quirk": {
-            "name": "npc_quirk",
-            "description": "A memorable quirk or detail that makes an NPC stand out",
-            "entries": NPC_QUIRK_ENTRIES,
-        },
-        "scene_complication": {
-            "name": "scene_complication",
-            "description": "A complication that makes the current scene harder (Fate-style)",
-            "entries": SCENE_COMPLICATION_ENTRIES,
-        },
-        "story_twist": {
-            "name": "story_twist",
-            "description": "A twist to shake up the story between arcs",
-            "entries": STORY_TWIST_ENTRIES,
-        },
+        name: Table.from_entries(name, entries, description)
+        for name, description, entries in specs
     }

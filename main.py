@@ -15,7 +15,7 @@ import discord
 from discord.ext import commands
 
 from bot.command_dispatch import dispatch
-from bot.commands.roll_tables import RollTable, load_custom_tables
+from bot.domain.table import Table, load_tables
 from bot.slash_commands import register_slash_commands, set_custom_tables_store
 
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_TOKEN")
@@ -32,7 +32,7 @@ bot = commands.Bot(command_prefix="!", intents=BotIntents)
 
 # User-created tables, loaded from disk at startup and persisted on changes.
 # Shared with the native slash-command path so both see the same objects.
-CUSTOM_TABLES: dict[str, RollTable] = load_custom_tables()
+CUSTOM_TABLES: dict[str, Table] = load_tables()
 set_custom_tables_store(CUSTOM_TABLES)
 register_slash_commands(bot)
 

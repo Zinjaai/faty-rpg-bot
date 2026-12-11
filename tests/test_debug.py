@@ -29,7 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bot.command_dispatch import dispatch  # noqa: E402
-from bot.commands.roll_tables import load_custom_tables  # noqa: E402
+from bot.domain.table import load_tables  # noqa: E402
 
 
 def simulate_command(cmd: str) -> str | None:
@@ -38,7 +38,7 @@ def simulate_command(cmd: str) -> str | None:
     Returns the bot's reply string, or *None* if no command matched.
     Uses fresh custom tables loaded from disk (same as production startup).
     """
-    custom_tables = load_custom_tables()
+    custom_tables = load_tables()
     return dispatch(cmd, custom_tables)
 
 

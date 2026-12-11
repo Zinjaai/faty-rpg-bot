@@ -144,7 +144,7 @@ _OPTION_DESCRIPTIONS: dict[str, str] = {
     "dice": "Dice spec, e.g. 2d6 or d20+1",
     "resource": "Resource name, e.g. wood or food",
     "dice_rolled": "Dice to roll, e.g. d8 or 3w6 (default 1d6)",
-    "table": "Table name, or subcommand: list | show | new | delete",
+    "table": "Table name, or subcommand: list | show | new | add | delete",
     "times": "Number of rolls (default 1)",
     "definition": "Table definition for 'new', e.g. ':: sword~3 | shield'",
     "command": "Command to get details for, e.g. skill",
@@ -206,7 +206,7 @@ _COMMAND_SPECS: list[tuple[str, str, object]] = [
     ("r", "Short alias for /resource", _resource_cmd),
     (
         "table",
-        "Roll on a random table: list | show <name> | new ... | delete ...",
+        "Roll on a random table: list | show <name> | new ... | add ... | delete ...",
         _table_cmd,
     ),
     ("t", "Short alias for /table", _table_cmd),
