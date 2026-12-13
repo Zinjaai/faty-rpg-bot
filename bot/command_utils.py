@@ -197,21 +197,32 @@ def format_fate_roll(
     roll_value: int,
     modifier: int,
     *,
+    action: str | None = None,
     quality: str | None = None,
-) -> tuple[str, str]:
-    """Render the two-line roll header shared by the 4dF commands.
+) -> str:
+    """Render the single-line roll header shared by the 4dF commands.
 
-    Returns ``(header, result_line)`` where *header* is ``**name**: <dice>``
-    and *result_line* is the ``=> +N+M = **total [Quality]**`` summary. When
-    *quality* is omitted it is looked up in the skill ladder.
+    Returns ``**Action [name]**: <dice> => +N+M = **total [Quality]**`` when an
+    *action* (attack, defend, overcome, create advantage…) is given, or
+    ``**name**: <dice> => …`` otherwise. When *quality* is omitted it is looked
+    up in the skill ladder.
     """
     total = roll_value + modifier
     label = (
         quality if quality is not None else SKILL_VALUE2NAME.get(total, DEFAULT_QUALITY)
     )
-    header = f"**{name}**: {dice_display}"
-    result_line = f"=> {roll_value:+}{modifier:+} = **{total:+} [{label}]**"
-    return header, result_line
+    subject = f"{action} [{name}]" if action is not None else name
+    return f"**{subject}**: {dice_display} => {roll_value:+}{modifier:+} = **{total:+} [{label}]**"
+
+
+def format_opposition_line(value: int) -> str:
+    """Render the ``:scales: vs **+N [Quality]**`` opposition line.
+
+    Looks up *value* in the skill ladder so the reader immediately sees what
+    difficulty they're facing (e.g. ``vs **+2 [Fair]**``).
+    """
+    label = SKILL_VALUE2NAME.get(value, DEFAULT_QUALITY)
+    return f":scales: vs **{value:+d} [{label}]**"
 
 
 def shifts_word(count: int) -> str:
@@ -229,6 +240,7 @@ __all__ = [
     "clamp",
     "clamp_dice",
     "format_fate_roll",
+    "format_opposition_line",
     "matches_any",
     "parse_dice_spec",
     "parse_signed_int",
