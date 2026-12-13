@@ -31,7 +31,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bot import command_utils  # noqa: E402
 from bot.command_dispatch import dispatch  # noqa: E402
-from bot.commands import attack_defend, skill_roll  # noqa: E402
+from bot.commands import (  # noqa: E402
+    attack,
+    create_advantage,
+    defend,
+    overcome,
+    skill_roll,
+)
 from bot.domain.table import load_tables  # noqa: E402
 
 
@@ -66,13 +72,26 @@ def run_smoke_tests() -> bool:
         ("/s acrobatics +2 vs +5", True),
         ("/skill multi word name +3", True),
         ("/attack", True),
-        ("/a fight +2", True),
-        ("/a", True),
+        ("/at fight +2", True),
+        ("/atk", True),
+        ("/att", True),
         ("/attack fight +2", True),
         ("/attack fight +2 vs -1", True),
         ("/attack fighting +1", True),
         ("/defend fight +3", True),
         ("/defend athletics +2 vs +5", True),
+        ("/def fight +3", True),
+        # Overcome action rolls
+        ("/overcome", True),
+        ("/oc athletics +2", True),
+        ("/o will vs +5", True),
+        ("/overcome athletics +2 vs -1", True),
+        # Create advantage rolls
+        ("/create-advantage", True),
+        ("/ca athletics +3", True),
+        ("/adv existing will +2 vs +5", True),
+        ("/ca n investigation vs -1", True),
+        ("/create-advantage ex athletics +1", True),
         ("/dice 2d6", True),
         ("/d d20", True),
         ("/dice 3w8+1", True),
@@ -90,6 +109,8 @@ def run_smoke_tests() -> bool:
         ("/rs supplies 3w6", False),
         ("/attacking +2", False),
         ("/defending +2", False),
+        # /a is no longer an alias for attack
+        ("/a fight +2", False),
         # /d belongs to /dice — it must keep working alongside the /a alias.
         ("/d 2d6", True),
         ("/table list", True),
@@ -193,9 +214,54 @@ OUTCOME_CASES: list[tuple[str, list[int], tuple[str, ...]]] = [
         [1, 1, 1, 1],
         ("**Failure** (3 shifts)", "the attack lands"),
     ),
-    # The /skill overcome ladder shares the same style margin and tie handling.
-    ("/s athletics +1 vs -3", [0, 0, 0, 0], ("Succeeded with **style**",)),
-    ("/s athletics +1 vs +1", [0, 0, 0, 0], ("Failure (tie",)),
+    # The /skill command is now a plain roll — no opposition support.
+    # Overcome outcome ladder:
+    (
+        "/oc athletics +1 vs -3",
+        [0, 0, 0, 0],
+        ("**Success with style** (+4 shifts)", "gain a :sparkles: **boost**"),
+    ),
+    (
+        "/o will +2 vs +1",
+        [0, 0, 0, 0],
+        ("**Success** (+1 shift)", "without any cost"),
+    ),
+    (
+        "/overcome crafts +3 vs +3",
+        [0, 0, 0, 0],
+        ("**Tie**", "minor cost"),
+    ),
+    (
+        "/oc investigation +3 vs +5",
+        [-1, -1, 0, 0],
+        ("**Failure** (3 shifts)", "serious cost"),
+    ),
+    # Create advantage — new aspect (default mode):
+    (
+        "/ca athletics +1 vs -3",
+        [0, 0, 0, 0],
+        ("**Success with style** (+4 shifts)", "2 free invocations"),
+    ),
+    (
+        "/adv n will +2 vs +1",
+        [0, 0, 0, 0],
+        ("**New Advantage [will]**", "1 free invocation"),
+    ),
+    (
+        "/ca ex investigation +1 vs +3",
+        [-1, -1, 0, 0],
+        ("**Existing Advantage [investigation]**", "your opponent"),
+    ),
+    # Create advantage — existing aspect tie/success share the same text:
+    (
+        "/ca e athletics +2 vs +1",
+        [0, 0, 0, 0],
+        ("**Existing Advantage [athletics]**", "free invocation"),
+    ),
+    # Headers carry the Fate action label.
+    ("/attack fight +1 vs -3", [0, 0, 0, 0], ("**Attack [fight]**",)),
+    ("/defend athletics +2", [0, 0, 0, 0], ("**Defend [athletics]**",)),
+    ("/s climbing +2", [0, 0, 0, 0], ("**Skill [climbing]**",)),
 ]
 
 
@@ -216,8 +282,11 @@ def run_outcome_tests() -> bool:
                 next(values),
             )
             # Each module imports roll_fate_dice by name, so patch it there.
-            attack_defend.roll_fate_dice = stub
+            attack.roll_fate_dice = stub
+            defend.roll_fate_dice = stub
             skill_roll.roll_fate_dice = stub
+            overcome.roll_fate_dice = stub
+            create_advantage.roll_fate_dice = stub
 
             reply = simulate_command(cmd)
             failures = [
@@ -236,8 +305,11 @@ def run_outcome_tests() -> bool:
             print(f"  [{status}] {cmd!r}")
     finally:
         # Restore the real dice so later tests (or the REPL) are unaffected.
-        attack_defend.roll_fate_dice = real_roll_fate_dice
+        attack.roll_fate_dice = real_roll_fate_dice
+        defend.roll_fate_dice = real_roll_fate_dice
         skill_roll.roll_fate_dice = real_roll_fate_dice
+        overcome.roll_fate_dice = real_roll_fate_dice
+        create_advantage.roll_fate_dice = real_roll_fate_dice
 
     print(
         f"\n{passed} passed, {failed} failed out of {len(OUTCOME_CASES)} outcome tests."

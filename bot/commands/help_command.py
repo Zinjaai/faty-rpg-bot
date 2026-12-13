@@ -102,21 +102,19 @@ def _register_all() -> None:
         )
     )
 
-    # /skill and short alias /s — Fate skill checks (/r is resource-only)
+    # /skill and short alias /s — plain Fate skill rolls (no opposition)
     register_command(
         CommandInfo(
             name="/skill",
-            usage="/skill [name] [+modifier] [vs +N|vs N]  (short alias: /s)",
+            usage="/skill [name] [+modifier]  (short alias: /s)",
             description=(
-                "Roll 4dF (Fate dice) for a skill check. "
-                "Add 'vs +N' or 'vs N' to roll against a fixed difficulty (overcome only): "
-                "the result must exceed the target; a margin of 3+ shifts is a success with style."
+                "Roll 4dF (Fate dice) for a plain skill check. "
+                "For contested rolls against a difficulty, use /overcome or /create-advantage instead."
             ),
             examples=[
                 "/skill",
                 "/s climbing",
                 "/skill athletics +2",
-                "/skill athletics +2 vs +5",
             ],
         )
     )
@@ -125,7 +123,7 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/attack",
-            usage="/attack <attribute> [+modifier] [vs ±N|vs N]  (short alias: /a)",
+            usage="/attack <attribute> [+modifier] [vs ±N|vs N]  (aliases: /atk, /att, /at)",
             description=(
                 "Roll 4dF for an attack action against an attribute. "
                 "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
@@ -135,8 +133,8 @@ def _register_all() -> None:
             ),
             examples=[
                 "/attack fight +3",
-                "/a fight +2 vs -1",
-                "/attack shooting +1 vs +4",
+                "/at fight +2 vs -1",
+                "/atk shooting +1 vs +4",
             ],
         )
     )
@@ -144,7 +142,7 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/defend",
-            usage="/defend <attribute> [+modifier] [vs ±N|vs N]",
+            usage="/defend <attribute> [+modifier] [vs ±N|vs N]  (short alias: /def)",
             description=(
                 "Roll 4dF for a defend action against an attribute. "
                 "Add 'vs ±N' (or 'vs N') to roll against a static attack value: "
@@ -154,8 +152,50 @@ def _register_all() -> None:
             ),
             examples=[
                 "/defend fight +3",
-                "/defend athletics +2 vs +5",
+                "/def athletics +2 vs +5",
                 "/defend will +1 vs -2",
+            ],
+        )
+    )
+
+    # /overcome — Fate Core overcome action rolls
+    register_command(
+        CommandInfo(
+            name="/overcome",
+            usage="/overcome <skill> [+modifier] [vs ±N|vs N]  (aliases: /oc, /o)",
+            description=(
+                "Roll 4dF for an overcome action. "
+                "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
+                "beating it attains your goal without cost, 3+ shifts is a success with style "
+                "(goal + boost), a tie attains the goal at minor cost, "
+                "and a failure means you don't attain it or succeed at a serious cost."
+            ),
+            examples=[
+                "/overcome athletics +3",
+                "/oc will +2 vs +5",
+                "/o crafts vs -1",
+            ],
+        )
+    )
+
+    # /create-advantage — Fate Core create an advantage action rolls
+    register_command(
+        CommandInfo(
+            name="/create-advantage",
+            usage="/create-advantage [new|existing] <skill> [+modifier] [vs ±N|vs N]  (aliases: /ca, /adv)",
+            description=(
+                "Roll 4dF for a create-an-advantage action. "
+                "Optionally specify 'new' (default) or 'existing' before the skill name. "
+                "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
+                "for new aspects — success creates it with 1 free invoke, style gives 2, "
+                "tie gives a boost instead, failure may give the free invoke away; "
+                "for existing aspects — success/tie places a free invoke, style places 2, "
+                "failure gives one to someone else."
+            ),
+            examples=[
+                "/ca athletics +3",
+                "/adv existing will +2 vs +5",
+                "/create-advantage n investigation vs -1",
             ],
         )
     )

@@ -11,9 +11,11 @@ Want to add the bot to your own server? [Invite link](https://discord.com/oauth2
 | Command | Description |
 |---|---|
 | `/help` `[command]` | Show all commands, or details for one (e.g. `/help skill`) |
-| `/skill` `/s` `[name] [+mod] [vs +N\|vs N]` | Roll 4dF Fate dice for a skill check — optionally against a fixed difficulty |
-| `/attack` `/a` `<attribute> [+mod] [vs ±N\|vs N]` | Attack action roll — optionally against a static opposition value (hits, boosts, success with style) |
-| `/defend` `<attribute> [+mod] [vs ±N\|vs N]` | Defend action roll — optionally against a static attack value (avoid it, or suffer a hit) *(no short alias: `/d` belongs to `/dice`)* |
+| `/skill` `/s` `[name] [+mod]` | Roll 4dF Fate dice for a plain skill check |
+| `/attack` `/atk` `/att` `/at` `<attribute> [+mod] [vs ±N\|vs N]` | Attack action roll — optionally against a static opposition value (hits, boosts, success with style) |
+| `/defend` `/def` `<attribute> [+mod] [vs ±N\|vs N]` | Defend action roll — optionally against a static attack value (avoid it, or suffer a hit) |
+| `/overcome` `/oc` `/o` `<skill> [+mod] [vs ±N\|vs N]` | Overcome action roll — attain your goal, with outcomes ranging from serious cost to boost |
+| `/create-advantage` `/ca` `/adv` `[new\|existing] <skill> [+mod] [vs ±N\|vs N]` | Create an Advantage — create a new aspect or use an existing one |
 | `/dice` `/d` `[x]dy[+/-mod]` | Arbitrary dice roll (supports `d` or `w` as separator, optional modifier) |
 | `/resource` `/r` `<name> [x]dy` | Resource usage roll — **1** = downgrade; max = greater success *with style*, but may also cost you the resource |
 | `/table list` `/t list` | List all available roll tables |
@@ -31,39 +33,62 @@ Rolls 4dF (classic Fate/Fudge dice: each die is −1, 0, or +1). The sum plus an
 - `/s climbing` — named skill (short alias)
 - `/skill athletics +2` — multi-word skill names and trailing `+/-mod` modifiers are supported
 
-### Contested rolls vs. fixed difficulty
+This is a plain roll — for contested checks against a difficulty, use `/overcome` or `/create-advantage` instead.
 
-Append `vs +N` or `vs N` to roll an **overcome** check against a fixed target value (no second dice roll):
+## Overcome Rolls (`/overcome`, `/oc`, `/o`)
+
+Rolls 4dF for an overcome action. Add `vs ±N` (or `vs N`) to roll against a **static opposition value**:
 
 ```
-/skill athletics +2 vs +5
-=> +1+2 = **+3 [Good]**
-:scales: vs **+5** (fixed difficulty)
- Failure (2 shifts)
-
-/skill athletics +2 vs 1
-=> +2+2 = **+4 [Great]**
-:scales: vs **+1** (fixed difficulty)
-:sparkles: Succeeded with **style**! (+3 shifts)
+/overcome athletics +2 vs +5
+**Overcome [athletics]**: :green_square:  :brown_square:  :white_large_square:  :green_square: => +1+2 = **+3 [Good]**
+:scales: vs **+5 [Superb]**
+:x: **Failure** (2 shifts) — you don't attain your goal. Alternatively, you may succeed at a **serious cost**…
 ```
 
-The result must exceed the target to succeed; ties go to the obstacle. A margin of **3 or more shifts** is a success *with style*.
+| Result | Outcome |
+|---|---|
+| Failure | You don't attain your goal, or succeed at a serious cost |
+| Tie | You attain your goal at a minor cost |
+| Success | You attain your goal without any cost |
+| Success with style (3+ shifts) | Goal attained **and** you gain a :sparkles: **boost** |
 
-## Attack & Defend Rolls (`/attack` `/a`, `/defend`)
+## Create an Advantage (`/create-advantage`, `/ca`, `/adv`)
+
+Rolls 4dF for a create-an-advantage action. Optionally specify `new` (default) or `existing` before the skill name to choose between creating a new situation aspect or using one that's already in play:
+
+```
+/ca athletics +3 vs -1
+**New Advantage [athletics]**: :green_square:  :green_square:  :brown_square:  :white_large_square: => +2+3 = **+5 [Superb]**
+:scales: vs **-1 [Mediocre+]**
+:sparkles: **Success with style** (+6 shifts) — you create a situation aspect with **2 free invocations**.
+
+/adv existing will +2 vs +3
+**Existing Advantage [will]**: :brown_square:  :green_square:  :white_large_square:  :green_square: => +1+2 = **+3 [Good]**
+:scales: vs **+3 [Good]**
+:white_check_mark: **Success** (+0 shifts) — you place a :sparkles: **free invocation** on the aspect.
+```
+
+| Result | New Aspect | Existing Aspect |
+|---|---|---|
+| Failure | Don't create it, or someone else gets the free invoke | Give a free invoke to someone else |
+| Tie | Get a :sparkles: **boost** instead of the aspect | Place a free invocation on the aspect |
+| Success | Create aspect with **1 free invoke** | Place a free invocation on the aspect |
+| Success with style (3+ shifts) | Create aspect with **2 free invocations** | Place **2 free invocations** on the aspect |
+
+## Attack & Defend Rolls (`/attack` `/atk` `/att` `/at`, `/defend` `/def`)
 
 Rolls 4dF for an attribute (the attribute name is required), with an optional trailing `+/-mod`. Add `vs ±N` (or `vs N`) to roll against a **static opposition value** — only you roll dice; the result is compared directly to that value and the outcome explains what it causes, per the Fate Core rules for the attack and defend actions.
 
 ```
 /attack fight +1 vs -3
-**fight**: :green_square:  :green_square:  :brown_square:  :brown_square:
-=> +1+1 = **+2 [Fair]**
-:scales: vs **-3** (static opposition)
+**Attack [fight]**: :green_square:  :green_square:  :brown_square:  :brown_square: => +1+1 = **+2 [Fair]**
+:scales: vs **-3 [Terrible+]**
 :sparkles: **Success with style** (+5 shifts) — inflict a **5-shift hit**, or take a **4-shift hit** and gain a :sparkles: **boost** instead.
 
 /defend athletics +2 vs +3
-**athletics**: :green_square:  :green_square:  :brown_square:  :brown_square:
-=> +1+2 = **+3 [Good]**
-:scales: vs **+3** (static opposition)
+**Defend [athletics]**: :green_square:  :green_square:  :brown_square:  :brown_square: => +1+2 = **+3 [Good]**
+:scales: vs **+3 [Good]**
 :broken_heart: **Failure** (1 shift) — the attack lands: suffer a **1-shift hit** (take stress or consequences, or be taken out of the conflict).
 ```
 
