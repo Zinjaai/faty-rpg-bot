@@ -47,10 +47,10 @@ def roll_dice(num_dice: int, sides: int, modifier: int = 0) -> str:
     rolls = [random.randint(1, sides) for _ in range(num_dice)]
     total = sum(rolls) + modifier
 
-    dice_str = " ".join(str(r) for r in rolls)
+    dice_str = ", ".join(str(r) for r in rolls)
     mod_part = f" {modifier:+}" if modifier else ""
 
-    return f":game_die: **{num_dice}d{sides}{mod_part}**: [{dice_str}] => **{total}**"
+    return f":game_die: **{num_dice}d{sides}{mod_part}**:\n=> [{dice_str}]{mod_part} = **{total}**"
 
 
 def handle_dice_command(msg: str) -> str | None:

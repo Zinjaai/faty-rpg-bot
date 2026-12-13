@@ -17,8 +17,8 @@ from bot.commands.dice_roll import handle_dice_command
 from bot.commands.help_command import handle_help_command
 from bot.commands.resource_roll import handle_res_command
 from bot.commands.roll_tables import handle_table_command
-from bot.domain.table import Table
 from bot.commands.skill_roll import handle_skill_command
+from bot.domain.table import Table
 
 # Routing table: prefixes (longest first) -> the handler that owns them.
 # The short aliases live here rather than in the handlers so that routing and
