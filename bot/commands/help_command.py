@@ -16,8 +16,9 @@ class CommandInfo:
 
     name: str  # e.g. "/resource"
     usage: str  # e.g. "/resource <resource_name> [x]dy"
-    description: str  # one-line summary
+    description: str  # one-line summary, shown in the compact /help list
     examples: list[str] = field(default_factory=list)
+    details: str = ""  # extended info, shown only by /help <command>
 
 
 # Registry populated by command modules at import time.
@@ -30,19 +31,19 @@ def register_command(info: CommandInfo) -> None:
 
 
 def get_help_text() -> str:
-    """Build the full help message from all registered commands."""
-    lines = [":book: **Fate RPG Bot — Available Commands**", ""]
+    """Build a compact help message from all registered commands.
+
+    Only shows usage + one-line description; examples and detailed outcome
+    tables live in ``/help <command>``.
+    """
+    lines = [":book: **Fate RPG Bot — Commands**", ""]
 
     for name in sorted(_REGISTRY):
         cmd = _REGISTRY[name]
-        lines.append(f"**{cmd.usage}**")
-        lines.append(f"  {cmd.description}")
-        if cmd.examples:
-            for ex in cmd.examples:
-                lines.append(f"  `{ex}`")
-        lines.append("")
+        lines.append(f"`{cmd.usage}` — {cmd.description}")
 
-    lines.append("Use `/help <command>` for detailed info on a specific command.")
+    lines.append("")
+    lines.append("💡 Type `/help <command>` for detailed info and examples.")
     return "\n".join(lines)
 
 
@@ -57,9 +58,11 @@ def get_command_detail(name: str) -> str | None:
     if not cmd:
         return None
 
-    lines = [f"**{cmd.usage}**", "", cmd.description, ""]
+    lines = [f"**{cmd.usage}**", "", cmd.description]
+    if cmd.details:
+        lines += ["", cmd.details]
     if cmd.examples:
-        lines.append("**Examples:**")
+        lines += ["", "**Examples:**"]
         for ex in cmd.examples:
             lines.append(f"  `{ex}`")
     return "\n".join(lines)
@@ -111,11 +114,8 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/skill",
-            usage="/skill [name] [+modifier]  (short alias: /s)",
-            description=(
-                "Roll 4dF (Fate dice) for a plain skill check. "
-                "For contested rolls against a difficulty, use /overcome or /create-advantage instead."
-            ),
+            usage="/skill [name] [+modifier]  (alias: /s)",
+            description="Roll 4dF (Fate dice) for a plain skill check.",
             examples=[
                 "/skill",
                 "/s climbing",
@@ -128,11 +128,11 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/attack",
-            usage="/attack <attribute> [+modifier] [vs ±N|vs N]  (aliases: /atk, /att, /at)",
-            description=(
-                "Roll 4dF for an attack action against an attribute. "
-                "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
-                "beating it by 1-2 shifts inflicts a hit of that many shifts, "
+            usage="/attack <attribute> [+mod] [vs ±N|vs N]  (aliases: /atk, /att, /at)",
+            description="Roll 4dF for an attack action against a static opposition value.",
+            details=(
+                "Outcome vs. opposition (beating it by your result − opposition): "
+                "1–2 shifts inflicts a hit of that many shifts, "
                 "3+ shifts is a success with style (optionally trade one shift for a boost), "
                 "a tie gains a boost, and a failure inflicts no harm."
             ),
@@ -147,12 +147,13 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/defend",
-            usage="/defend <attribute> [+modifier] [vs ±N|vs N]  (short alias: /def)",
-            description=(
-                "Roll 4dF for a defend action against an attribute. "
-                "Add 'vs ±N' (or 'vs N') to roll against a static attack value: "
-                "beating it avoids the attack, 3+ shifts is a success with style "
-                "(avoid it *and* gain a boost), a tie grants the attacker a boost, "
+            usage="/defend <attribute> [+mod] [vs ±N|vs N]  (alias: /def)",
+            description="Roll 4dF for a defend action against a static attack value.",
+            details=(
+                "Outcome vs. the attack: "
+                "beating it avoids the attack, "
+                "3+ shifts is a success with style (avoid it *and* gain a boost), "
+                "a tie grants the attacker a boost, "
                 "and a failure means you suffer a hit of that many shifts."
             ),
             examples=[
@@ -167,12 +168,13 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/overcome",
-            usage="/overcome <skill> [+modifier] [vs ±N|vs N]  (aliases: /oc, /o)",
-            description=(
-                "Roll 4dF for an overcome action. "
-                "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
-                "beating it attains your goal without cost, 3+ shifts is a success with style "
-                "(goal + boost), a tie attains the goal at minor cost, "
+            usage="/overcome <skill> [+mod] [vs ±N|vs N]  (aliases: /oc, /o)",
+            description="Roll 4dF for an overcome action against a static opposition value.",
+            details=(
+                "Outcome vs. opposition: "
+                "beating it attains your goal without cost, "
+                "3+ shifts is a success with style (goal + boost), "
+                "a tie attains the goal at minor cost, "
                 "and a failure means you don't attain it or succeed at a serious cost."
             ),
             examples=[
@@ -187,15 +189,17 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/create-advantage",
-            usage="/create-advantage [new|existing] <skill> [+modifier] [vs ±N|vs N]  (aliases: /ca, /adv)",
+            usage="/create-advantage [new|existing] <skill> [+mod] [vs ±N|vs N]  (aliases: /ca, /adv)",
             description=(
-                "Roll 4dF for a create-an-advantage action. "
-                "Optionally specify 'new' (default) or 'existing' before the skill name. "
-                "Add 'vs ±N' (or 'vs N') to roll against a static opposition value: "
-                "for new aspects — success creates it with 1 free invoke, style gives 2, "
-                "tie gives a boost instead, failure may give the free invoke away; "
-                "for existing aspects — success/tie places a free invoke, style places 2, "
-                "failure gives one to someone else."
+                "Roll 4dF for a create-an-advantage action "
+                "('new' is the default mode, 'existing' picks an already-known aspect)."
+            ),
+            details=(
+                "Outcome vs. opposition — "
+                "for **new** aspects: success creates it with 1 free invoke, "
+                "style gives 2, a tie gives a boost instead, failure may give the free invoke away; "
+                "for **existing** aspects: success/tie places a free invoke, "
+                "style places 2, failure gives one to someone else."
             ),
             examples=[
                 "/ca athletics +3",
@@ -210,9 +214,7 @@ def _register_all() -> None:
         CommandInfo(
             name="/dice",
             usage="/dice [x]dy[+/-mod]  (alias: /d)",
-            description=(
-                "Roll arbitrary dice. Supports 'd' or 'w' as separator and optional +/- modifier."
-            ),
+            description="Roll arbitrary dice ('d' or 'w' separator, optional +/- modifier).",
             examples=["/dice 2d6", "/d d20", "/dice 3w8+1"],
         )
     )
@@ -221,12 +223,11 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/resource",
-            usage="/resource <resource_name> [x]dy  (short alias: /r)",
-            description=(
-                "Roll x dice with y sides for resource usage. "
-                "Defaults to 1d6 if no dice spec given. "
-                "Supports 'd' or 'w' as separator (German). "
-                "Rolling a **1** downgrades the resource; rolling the **max** is a greater success (with style) but may downgrade."
+            usage="/resource <name> [x]dy  (alias: /r)",
+            description="Roll for resource usage (defaults to 1d6; 'd' or 'w' separator).",
+            details=(
+                "A rolling a **1** downgrades the resource; "
+                "rolling the **max** is a greater success (with style) but may also downgrade it."
             ),
             examples=[
                 "/resource wood",
@@ -240,7 +241,7 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table list",
-            usage="/table list  (aliases: /t)",
+            usage="/table list  (alias: /t)",
             description="List all available roll tables (built-in and custom).",
             examples=["/table list", "/t list"],
         )
@@ -249,7 +250,7 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table",
-            usage="/table <name> [times]  (short alias: /t)",
+            usage="/table <name> [times]  (alias: /t)",
             description="Roll weighted random entries from a named table.",
             examples=["/table weather", "/t random_event 3"],
         )
@@ -259,7 +260,7 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table show",
-            usage="/table show <name>  (short alias: /t)",
+            usage="/table show <name>  (alias: /t)",
             description="Show all entries and weights of a roll table.",
             examples=["/table show npc_mood", "/t show weather"],
         )
@@ -269,8 +270,8 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table new",
-            usage="/table new <name> :: entry1~w | entry2 | ...  (short alias: /t)",
-            description="Create or replace a custom roll table. Weights optional (default 1).",
+            usage="/table new <name> :: entry1~w | entry2 | ...  (alias: /t)",
+            description="Create or replace a custom roll table (weights optional, default 1).",
             examples=["/t new my_loot :: sword~3 | shield~2 | potion"],
         )
     )
@@ -279,8 +280,8 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table add",
-            usage="/table add <parent[/sub...]> <name[~w]> :: entry1 | entry2~w  (short alias: /t)",
-            description="Add a subtable to a custom table; it is picked like an entry (weight optional).",
+            usage="/table add <parent[/sub...]> <name[~w]> :: entry1 | entry2~w  (alias: /t)",
+            description="Add a subtable to a custom table; picked like an entry (weight optional).",
             examples=["/t add my_loot gems~2 :: ruby | opal~3"],
         )
     )
@@ -289,7 +290,7 @@ def _register_all() -> None:
     register_command(
         CommandInfo(
             name="/table delete",
-            usage="/table delete <name[/sub...]>  (short alias: /t)",
+            usage="/table delete <name[/sub...]>  (alias: /t)",
             description="Delete a custom roll table or subtable (built-ins are protected).",
             examples=["/t delete my_loot", "/t delete my_loot/gems"],
         )
