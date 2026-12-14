@@ -47,8 +47,13 @@ def get_help_text() -> str:
 
 
 def get_command_detail(name: str) -> str | None:
-    """Return detailed help for a single command, or None if unknown."""
-    cmd = _REGISTRY.get(name.lower())
+    """Return detailed help for a single command, or None if unknown.
+
+    Accepts the registered name with or without the leading slash, so both
+    ``/help skill`` and ``/help /skill`` resolve to the same entry.
+    """
+    key = name.lower().lstrip("/")
+    cmd = _REGISTRY.get(f"/{key}")
     if not cmd:
         return None
 

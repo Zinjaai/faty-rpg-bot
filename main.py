@@ -46,7 +46,23 @@ async def on_message(message):
 
     reply = dispatch(message.content, CUSTOM_TABLES)
     if reply:
-        await message.reply(reply)
+        if len(reply) > 2000:
+            # Discord rejects single messages over 2000 characters — split on
+            # line boundaries (the help text is built from one line per entry).
+            chunks: list[str] = []
+            remaining = reply
+            while len(remaining) > 2000:
+                cut = remaining.rfind("\n", 0, 2000)
+                if cut <= 0:
+                    cut = 2000  # No line break available — hard split.
+                chunks.append(remaining[:cut])
+                remaining = remaining[cut:].lstrip("\n")
+            if remaining:
+                chunks.append(remaining)
+            for chunk in chunks:
+                await message.reply(chunk)
+        else:
+            await message.reply(reply)
 
 
 def main():
