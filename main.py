@@ -14,6 +14,7 @@ from discord.ext import commands
 
 from bot.command_dispatch import dispatch
 from bot.domain.table import Table, load_tables
+from bot.message_utils import split_message
 
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_TOKEN")
 if not DISCORD_BOT_TOKEN:
@@ -46,7 +47,10 @@ async def on_message(message):
 
     reply = dispatch(message.content, CUSTOM_TABLES)
     if reply:
-        await message.reply(reply)
+        # Discord rejects messages over 2000 characters — send longer replies
+        # (e.g. the help text) as line-boundary chunks.
+        for chunk in split_message(reply):
+            await message.reply(chunk)
 
 
 def main():
